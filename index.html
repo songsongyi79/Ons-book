@@ -78,6 +78,13 @@ dialog form{padding:20px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .25s;z-index:50}
 #toast.show{opacity:1}
 .mute{color:var(--mute);font-size:14px}
+.opt{margin:0;display:flex;gap:6px;align-items:center;color:var(--ink);font-size:15px}
+.opt input{width:20px;min-height:20px;margin:0}
+#dprev{background:#fff;color:#222;border:1.5px solid var(--line);border-radius:10px;padding:14px;min-height:120px;font:15px/1.7 "Noto Sans KR",sans-serif;overflow-wrap:anywhere}
+#dprev img{max-width:100px}
+.cands{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px}
+.cands button{flex:none;border:2px solid var(--line);background:var(--bg);border-radius:6px;padding:2px;cursor:pointer;min-height:44px;font:14px "Noto Sans KR",sans-serif;color:var(--ink)}
+.cands img{width:60px;display:block;border-radius:3px}
 .note{font-size:14px;color:var(--mute);line-height:1.6}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 @media(max-width:600px){.figs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.shelf{gap:3px;height:190px}.mlab{gap:3px}.col .v{display:none}table{font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}}
@@ -114,6 +121,20 @@ dialog form{padding:20px}
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2 style="font-size:22px">이번 달</h2><span class="mute" id="monthname"></span></div>
       <div class="figs" id="quick"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h2 style="font-size:20px">하루 기록 복사</h2><input type="date" id="dday" style="width:auto"></div>
+      <div class="row" style="margin:10px 0;gap:6px 16px">
+        <label class="opt"><input type="checkbox" id="ocv" checked>표지</label>
+        <label class="opt"><input type="checkbox" id="osr" checked>시리즈</label>
+        <label class="opt"><input type="checkbox" id="ort" checked>점수</label>
+        <label class="opt"><input type="checkbox" id="oau">지은이·출판사</label>
+        <label class="opt"><input type="checkbox" id="osum">누적 합계</label>
+      </div>
+      <div id="dprev" contenteditable="true" spellcheck="false"></div>
+      <p class="mute" id="dstat" style="margin:6px 0 0"></p>
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="dcopy" style="flex:1">복사하기</button></div>
+      <p class="mute" style="margin:8px 0 0">흰 상자 안의 글은 복사하기 전에 직접 고칠 수 있어요. 표지가 틀리면 아래 목록에서 그 책을 눌러 "표지 찾기"로 바꿔 주세요.</p>
     </div>
     <div class="card">
       <h2 style="font-size:20px;margin-bottom:6px">최근 기록</h2>
@@ -162,6 +183,11 @@ dialog form{padding:20px}
       <form class="row" id="kidform" style="flex-wrap:nowrap;margin-top:8px"><input id="kidname" placeholder="이름 또는 별명 (예: 둘째)"><button class="btn" style="flex:none">추가</button></form>
     </div>
     <div class="card">
+      <h3 style="font-size:20px;margin-bottom:6px">쪽수 세는 방법</h3>
+      <p class="note">같은 날 같은 책을 여러 번 읽었을 때(읽은 횟수 2 이상) 쪽수를 어떻게 셀지 고르세요.</p>
+      <div class="seg2" id="cmode"><button type="button" data-v="times">횟수만큼 곱하기</button><button type="button" data-v="once">한 번만 세기</button></div>
+    </div>
+    <div class="card">
       <h3 style="font-size:20px;margin-bottom:6px">이전 앱 기록 불러오기</h3>
       <p class="note">이전 앱에서 내려받은 엑셀 파일(.xls/.xlsx)을 선택하세요. 지금 선택된 아이의 기록으로 들어가고, 이미 있는 기록(같은 날짜·제목·쪽수)은 건너뜁니다.</p>
       <div class="grid2">
@@ -181,22 +207,30 @@ dialog form{padding:20px}
       <p class="mute" id="lastbak"></p>
     </div>
     <div class="card">
-      <h3 style="font-size:20px;margin-bottom:6px">한글책 정보 (알라딘 API 키)</h3>
-      <p class="note">키가 없어도 Google 도서와 Open Library에서 찾지만, 한글책은 쪽수나 표지가 빠지는 경우가 많아요. 알라딘 TTB 키를 넣으면 한글책 정보가 훨씬 정확해져요. 발급: aladin.co.kr/ttb/wblog_manage.aspx (무료, 로그인 후 블로그 주소에 아무 주소나 입력)</p>
-      <form class="row" id="keyform" style="flex-wrap:nowrap"><input id="key" placeholder="ttbxxxxxxxx" autocomplete="off"><button class="btn" style="flex:none">저장</button></form>
+      <h3 style="font-size:20px;margin-bottom:6px">한글책 정보 키</h3>
+      <p class="note">키가 없어도 Google 도서와 Open Library에서 찾지만, 한글책은 거의 나오지 않아요. 두 키 모두 무료예요.<br>
+      · 국립중앙도서관 인증키: 제목·지은이·출판사·<b>쪽수</b> (nl.go.kr 회원가입 → 오픈 API 인증키 신청)<br>
+      · 카카오 REST API 키: <b>표지</b>와 책 정보 (developers.kakao.com → 앱 만들기 → 앱 키)</p>
+      <form id="keyform">
+        <label>국립중앙도서관 인증키<input id="nlkey" autocomplete="off" spellcheck="false"></label>
+        <label>카카오 REST API 키<input id="kakey" autocomplete="off" spellcheck="false"></label>
+        <button class="btn">저장</button>
+      </form>
     </div>
   </section>
 </main>
 
 <dialog id="dlg">
   <form method="dialog" id="bf">
-    <div class="dhead"><img id="fcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="dtitle">책 기록</h2><p class="mute" id="dinfo" style="margin:4px 0 0"></p></div></div>
+    <div class="dhead"><img id="fcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="dtitle">책 기록</h2><p class="mute" id="dinfo" style="margin:4px 0 0"></p><button type="button" class="btn ghost" id="fcfind" style="margin-top:8px;min-height:40px;padding:6px 12px">표지 찾기</button></div></div>
+    <div class="cands" id="fcands" hidden></div>
     <div class="seg2" id="flangseg"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button></div>
     <label>제목<input id="ft" required></label>
     <div class="grid2">
       <label>지은이<input id="fa"></label>
       <label>출판사<input id="fp"></label>
       <label>쪽수<input id="fpg" type="number" inputmode="numeric" min="0" required></label>
+      <label>읽은 횟수 (0 = 읽는 중, 집계 안 함)<input id="ftm" type="number" inputmode="numeric" min="0" value="1"></label>
       <label>읽은 날짜<input id="fd" type="date" required></label>
       <label>평가<select id="fr"><option>아주 재미있다.</option><option selected>재미있다.</option><option>보통이다.</option><option>재미없다.</option><option>아주 재미없다.</option></select></label>
       <label>영역<select id="fc"><option value="">(없음)</option><option>창작/전래/명작</option><option>과학</option><option>사회/역사/철학</option><option>수학</option><option>국어/한자</option><option>예술/스포츠</option><option>영어</option></select></label>
@@ -234,8 +268,11 @@ let dbp;
 const db=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('readlog',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
 async function kvGet(k){const d=await db();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
 async function kvSet(k,v){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}
-const S={records:[],children:['첫째'],child:'첫째',key:'',lastBackup:''};
-async function save(){try{await kvSet('records',S.records);await kvSet('meta',{children:S.children,child:S.child,key:S.key,lastBackup:S.lastBackup})}catch(e){toast('저장하지 못했어요: '+e.message)}}
+const S={records:[],children:['첫째'],child:'첫째',nlKey:'',kakaoKey:'',lastBackup:'',countMode:'times'};
+const hasKey=()=>!!(S.nlKey||S.kakaoKey);
+const NOKEY='설정에 국립중앙도서관·카카오 키를 넣으면 한글책을 더 잘 찾아요.';
+const tm=r=>(r.times===''||r.times==null||isNaN(+r.times))?1:+r.times;
+async function save(){try{await kvSet('records',S.records);await kvSet('meta',{children:S.children,child:S.child,nlKey:S.nlKey,kakaoKey:S.kakaoKey,lastBackup:S.lastBackup,countMode:S.countMode})}catch(e){toast('저장하지 못했어요: '+e.message)}}
 const mine=()=>S.records.filter(r=>r.child===S.child);
 
 /* ---------- 화면 전환 ---------- */
@@ -245,9 +282,9 @@ function render(){renderKids();if(tab==='add')renderAdd();if(tab==='stats')rende
 function renderKids(){$('#kids').innerHTML=S.children.map(c=>`<button class="kid${c===S.child?' on':''}" data-k="${esc(c)}">${esc(c)}</button>`).join('')}
 
 function cover(r){return r.cover?`<img class="cov" src="${esc(r.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="cov ${r.lang==='en'?'en':''}">${esc((r.title||'?').trim().charAt(0))}</div>`}
-function bookRow(r){return `<div class="book" data-id="${esc(r.id)}">${cover(r)}<div><div class="t">${r.level?`<span class="tag">${esc(r.level)}</span>`:''}${esc(r.title)}</div><div class="s">${esc([r.author,r.publisher].filter(Boolean).join(' · '))}</div></div><div class="p">${num(r.pages)}쪽<small>${esc(r.date)}</small></div></div>`}
+function bookRow(r){return `<div class="book" data-id="${esc(r.id)}">${cover(r)}<div><div class="t">${r.level?`<span class="tag">${esc(r.level)}</span>`:''}${esc(r.title)}</div><div class="s">${esc([r.author,r.publisher].filter(Boolean).join(' · '))}</div></div><div class="p">${num(r.pages)}쪽${tm(r)===0?' <span class="tag">읽는 중</span>':tm(r)!==1?` <span class="tag">${num(tm(r))}회</span>`:''}<small>${esc(r.date)}</small></div></div>`}
 
-function sumBy(rs){let ko=0,en=0;for(const r of rs){if(r.lang==='en')en+=+r.pages||0;else ko+=+r.pages||0}return{ko,en,all:ko+en,n:rs.length}}
+function sumBy(rs){let ko=0,en=0,reads=0,n=0;for(const r of rs){const t=tm(r);if(t<=0)continue;n++;reads+=t;const p=(+r.pages||0)*(S.countMode==='times'?t:1);if(r.lang==='en')en+=p;else ko+=p}return{ko,en,all:ko+en,n,reads}}
 function renderAdd(){
   const d=new Date(),ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
   $('#monthname').textContent=`${d.getFullYear()}년 ${d.getMonth()+1}월`;
@@ -255,6 +292,81 @@ function renderAdd(){
   $('#quick').innerHTML=`<div class="fig"><b>${num(m.all)}</b><span>이번 달 쪽수</span></div><div class="fig"><b>${num(m.n)}</b><span>이번 달 권수</span></div><div class="fig"><b>${num(y.all)}</b><span>올해 쪽수</span></div>`;
   const rec=[...rs].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)).slice(0,6);
   $('#recent').innerHTML=rec.length?rec.map(bookRow).join(''):'<p class="mute">아직 기록이 없어요. 바코드를 찍거나, 설정에서 이전 앱 기록을 불러오세요.</p>';
+  if(!$('#dday').value)$('#dday').value=rec.length&&rec[0].date<today()&&!rs.some(r=>r.date===today())?rec[0].date:today();
+  dayText();
+}
+
+/* ---------- 하루 기록 (블로그용) ---------- */
+const SCORE={'아주 재미있다.':5,'재미있다.':4,'보통이다.':3,'재미없다.':2,'아주 재미없다.':1};
+const dayList=day=>mine().filter(r=>r.date===day).sort((a,b)=>(a.ts||0)-(b.ts||0));
+function dayText(){
+  const day=$('#dday').value,box=$('#dprev');if(!day){box.innerHTML='';return}
+  const rs=mine(),list=dayList(day),o=id=>$('#'+id).checked;
+  const IMG='width:100px;height:auto;margin:0 8px 8px 0;border:1px solid #ddd;vertical-align:top';
+  const line=r=>{const t=tm(r);let s=`${r.level?'['+esc(r.level)+'] ':''}${esc(r.title)}`;
+    if(o('osr')&&r.series)s+=` <span style="color:#888">(${esc(r.series)})</span>`;
+    if(o('oau')){const ap=[r.author,r.publisher].filter(Boolean).join(' / ');if(ap)s+=` <span style="color:#888">- ${esc(ap)}</span>`}
+    if(t===0)s+=` <span style="color:#888">(읽는 중, ${num(r.pages)}쪽)</span>`;else if(t>1)s+=` <span style="color:#888">(${t}회)</span>`;
+    if(o('ort')&&SCORE[r.rating])s+=` <span style="display:inline-block;border:1px solid #999;padding:0 4px;font-size:12px;color:#555">${SCORE[r.rating]}점</span>`;
+    return `<div>${s}</div>`};
+  const block=g=>g.length?`${o('ocv')&&g.some(r=>r.cover)?`<div>${g.filter(r=>r.cover).map(r=>`<img src="${esc(r.cover)}" alt="${esc(r.title)}" style="${IMG}" referrerpolicy="no-referrer">`).join('')}</div>`:''}${g.map(line).join('')}`:'';
+  let h=list.length?block(list.filter(r=>tm(r)>0))+(list.some(r=>tm(r)===0)&&list.some(r=>tm(r)>0)?'<div><br></div>':'')+block(list.filter(r=>tm(r)===0)):'<div>이날은 기록이 없어요.</div>';
+  if(o('osum')&&list.length){const [y,m]=day.split('-').map(Number),t=sumBy(list),mo=sumBy(rs.filter(r=>r.date.startsWith(day.slice(0,7))&&r.date<=day)),yr=sumBy(rs.filter(r=>r.date.startsWith(String(y))&&r.date<=day));
+    h+=`<div><br></div><div>오늘 ${num(t.n)}권 ${num(t.all)}쪽 · ${m}월 누적 ${num(mo.all)}쪽 · ${y}년 누적 ${num(yr.all)}쪽</div>`}
+  box.innerHTML=h;
+  if(!coverBusy)$('#dstat').textContent='';
+  if(o('ocv'))findCovers(list);
+}
+let coverBusy=false;
+async function findCovers(list){
+  const need=list.filter(r=>!r.cover&&(!r.coverTried||(hasKey()&&r.coverTried!==keySig())));if(!need.length||coverBusy)return;
+  coverBusy=true;let found=0;
+  for(const [i,r] of need.entries()){
+    $('#dstat').textContent=`표지 찾는 중… (${i+1}/${need.length})`;
+    try{const c=await searchBooks(r.title);const b=pickBest(c,r);if(b){r.cover=b.cover;if(!r.isbn&&b.isbn)r.isbn=b.isbn;found++}}catch(e){}
+    r.coverTried=keySig();
+  }
+  coverBusy=false;await save();
+  if(list[0]&&list[0].date!==$('#dday').value){dayText();return}
+  const miss=need.length-found;
+  $('#dstat').textContent=miss?(S.kakaoKey?`표지를 못 찾은 책이 ${miss}권 있어요.`:`표지를 못 찾은 책이 ${miss}권 있어요. 설정에 카카오 키를 넣으면 한글책 표지를 더 잘 찾아요.`):'';
+  if(found){dayText();if(tab==='add')$('#recent').innerHTML=[...mine()].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)).slice(0,6).map(bookRow).join('')}
+}
+const norm=s=>String(s||'').replace(/\s|[()\[\]:·,.!?~\-]/g,'').toLowerCase();
+function pickBest(c,r){if(!c.length)return null;const t=norm(r.title),p=norm(r.publisher);
+  const sc=x=>(norm(x.title).startsWith(t)||t.startsWith(norm(x.title))?2:norm(x.title).includes(t)?1:0)+(p&&norm(x.publisher).includes(p)?2:0);
+  const best=[...c].sort((a,b)=>sc(b)-sc(a))[0];return sc(best)>=2?best:null}
+const keySig=()=>((S.kakaoKey?'k':'')+(S.nlKey?'n':''))||'none';
+const https=u=>String(u||'').replace(/^http:/,'https:');
+const cleanAuthor=s=>String(s||'').split(/[;,]/)[0].replace(/^\s*(지은이|글|저자|그림|글·그림|글\/그림|저)\s*[:：]\s*/,'').replace(/\s*(지음|글|저|글·그림|그림|엮음|옮김)\s*$/,'').trim();
+let keyWarned={},keyMsgs=[];
+function keyErr(name,e){if(keyWarned[name])return;keyWarned[name]=1;keyMsgs.push(`${name} 키를 확인해 주세요 (${e.message})`);setTimeout(()=>{if(keyMsgs.length){const m=keyMsgs.join(' / ');keyMsgs=[];setTimeout(()=>toast(m),3300)}},0)}
+async function kakao(q,target,size=8){
+  if(!S.kakaoKey)return[];
+  const r=await fetch(`https://dapi.kakao.com/v3/search/book?query=${encodeURIComponent(q)}&target=${target}&size=${size}`,{headers:{Authorization:'KakaoAK '+S.kakaoKey}});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||('오류 '+r.status));
+  return(d.documents||[]).map(x=>({title:x.title,author:(x.authors||[])[0]||'',publisher:x.publisher,cover:https(x.thumbnail),isbn:(x.isbn||'').split(' ').find(s=>s.length===13)||''}));
+}
+async function nl(params){
+  if(!S.nlKey)return[];
+  const r=await fetch(`https://www.nl.go.kr/seoji/SearchApi.do?cert_key=${encodeURIComponent(S.nlKey)}&result_style=json&page_no=1&page_size=10&${params}`);
+  const d=await r.json();if(d.RESULT==='ERROR')throw new Error(d.ERR_MESSAGE||'오류');
+  return(d.docs||[]).map(x=>({title:x.TITLE,author:cleanAuthor(x.AUTHOR),publisher:x.PUBLISHER,pages:(String(x.PAGE||'').match(/\d+/)||[''])[0],cover:https(x.TITLE_URL),isbn:x.EA_ISBN,series:x.SERIES_TITLE}));
+}
+async function searchBooks(q){
+  q=String(q).replace(/\s+/g,' ').trim();let out=[];
+  const [a,b]=await Promise.allSettled([kakao(q,'title'),nl('title='+encodeURIComponent(q))]);
+  if(a.status==='rejected')keyErr('카카오',a.reason);if(b.status==='rejected')keyErr('국립중앙도서관',b.reason);
+  out=[...(a.value||[]),...(b.value||[])].filter(x=>x.cover);
+  if(!out.length){try{const d=await fetch(`https://www.googleapis.com/books/v1/volumes?q=intitle:${encodeURIComponent(q)}&maxResults=8`).then(r=>r.json());
+    out=(d.items||[]).map(x=>x.volumeInfo).filter(v=>v.imageLinks).map(v=>({title:v.title,publisher:v.publisher,cover:(v.imageLinks.thumbnail||'').replace(/^http:/,'https:'),isbn:((v.industryIdentifiers||[]).find(i=>i.type==='ISBN_13')||{}).identifier}))}catch(e){}}
+  return out;
+}
+async function copyDay(){
+  const box=$('#dprev'),html=box.innerHTML,text=box.innerText;
+  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);toast('복사했어요. 블로그 글쓰기 화면에 붙여 넣으세요.');return}catch(e){}
+  try{const rg=document.createRange();rg.selectNodeContents(box);const s=getSelection();s.removeAllRanges();s.addRange(rg);document.execCommand('copy');s.removeAllRanges();toast('복사했어요. 블로그 글쓰기 화면에 붙여 넣으세요.')}
+  catch(e){toast('복사하지 못했어요. 상자 안을 길게 눌러 직접 복사해 주세요.')}
 }
 
 /* ---------- 통계 ---------- */
@@ -267,7 +379,7 @@ function renderStats(){
   $('#yt').textContent=`${statYear}년 ${num(t.all)}쪽`;
   const months=Array.from({length:12},(_,i)=>sumBy(rs.filter(r=>+r.date.slice(5,7)===i+1)));
   const active=months.filter(m=>m.n).length||1;
-  $('#yfigs').innerHTML=`<div class="fig"><b>${num(t.n)}</b><span>권</span></div><div class="fig"><b>${num(Math.round(t.all/active))}</b><span>월평균 쪽수</span></div><div class="fig"><b>${num(t.en)}</b><span>영어책 쪽수</span></div>`;
+  $('#yfigs').innerHTML=`<div class="fig"><b>${num(t.n)}</b><span>권 · ${num(t.reads)}회 읽음</span></div><div class="fig"><b>${num(Math.round(t.all/active))}</b><span>월평균 쪽수</span></div><div class="fig"><b>${num(t.en)}</b><span>영어책 쪽수</span></div>`;
   const max=Math.max(1,...months.map(m=>m.all));
   $('#shelf').innerHTML=months.map(m=>`<div class="col" title="${num(m.all)}쪽"><span class="v" style="bottom:calc(${m.all/max*100}% + 2px)">${m.all?num(m.all):''}</span><div class="seg en" style="height:${m.en/max*100}%"></div><div class="seg ko" style="height:${m.ko/max*100}%"></div></div>`).join('');
   document.querySelector('.mlab').innerHTML=months.map((_,i)=>`<span>${i+1}월</span>`).join('');
@@ -292,20 +404,24 @@ function renderList(){
 /* ---------- 설정 ---------- */
 function renderSet(){
   $('#kidlist').innerHTML=S.children.map(c=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(c)} <span class="mute">${num(S.records.filter(r=>r.child===c).length)}권</span></span><span class="row"><button class="btn ghost" data-ren="${esc(c)}">이름 바꾸기</button>${S.children.length>1?`<button class="btn ghost" data-delkid="${esc(c)}" style="color:var(--acc)">삭제</button>`:''}</span></div>`).join('');
-  $('#key').value=S.key;
+  $('#nlkey').value=S.nlKey||'';$('#kakey').value=S.kakaoKey||'';
+  document.querySelectorAll('#cmode button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.countMode));
   $('#lastbak').textContent=S.lastBackup?`마지막 백업: ${S.lastBackup}`:'아직 백업한 적이 없어요.';
 }
 
 /* ---------- 책 정보 찾기 ---------- */
 function toIsbn13(s){s=String(s).replace(/[^0-9Xx]/g,'');if(/^97[89]\d{10}$/.test(s))return s;if(/^\d{9}[\dXx]$/.test(s)){const b='978'+s.slice(0,9);let t=0;for(let i=0;i<12;i++)t+=+b[i]*(i%2?3:1);return b+((10-t%10)%10)}return null}
 function jsonp(url,ms=8000){return new Promise((res,rej)=>{const cb='__al'+Date.now()+Math.floor(Math.random()*1e6);const s=document.createElement('script');const done=()=>{clearTimeout(t);delete window[cb];s.remove()};const t=setTimeout(()=>{done();rej(new Error('timeout'))},ms);window[cb]=d=>{done();res(d)};s.onerror=()=>{done();rej(new Error('load'))};s.src=url+'&callback='+cb;document.head.appendChild(s)})}
-async function fromAladin(i){if(!S.key)return null;const d=await jsonp(`https://www.aladin.co.kr/ttb/api/ItemLookUp.aspx?ttbkey=${encodeURIComponent(S.key)}&itemIdType=ISBN13&ItemId=${i}&output=js&Version=20131101&Cover=Big`);const it=d&&d.item&&d.item[0];if(!it)return null;return{title:it.title,author:(it.author||'').split(/,\s*/)[0].replace(/\s*\(.*?\)\s*/g,'').trim(),publisher:it.publisher,pages:it.subInfo&&it.subInfo.itemPage,cover:it.cover,series:it.seriesInfo&&it.seriesInfo.seriesName}}
+async function fromNL(i){return (await nl('isbn='+i))[0]||null}
+async function fromKakao(i){return (await kakao(i,'isbn',1))[0]||null}
 async function fromGoogle(i){const r=await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${i}`);const d=await r.json();const v=d.items&&d.items[0]&&d.items[0].volumeInfo;if(!v)return null;const im=v.imageLinks||{};return{title:v.title+(v.subtitle?': '+v.subtitle:''),author:(v.authors||[])[0],publisher:v.publisher,pages:v.pageCount,cover:(im.thumbnail||im.smallThumbnail||'').replace(/^http:/,'https:'),lang:v.language}}
 async function fromOL(i){const r=await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${i}&format=json&jscmd=data`);const d=await r.json();const v=d['ISBN:'+i];if(!v)return null;return{title:v.title+(v.subtitle?': '+v.subtitle:''),author:v.authors&&v.authors[0]&&v.authors[0].name,publisher:v.publishers&&v.publishers[0]&&v.publishers[0].name,pages:v.number_of_pages,cover:v.cover&&v.cover.medium}}
 async function lookup(isbn){
-  const rs=await Promise.allSettled([fromAladin(isbn),fromGoogle(isbn),fromOL(isbn)]);
-  const got=rs.map(r=>r.status==='fulfilled'?r.value:null).filter(Boolean);
-  const o={isbn};for(const k of ['title','author','publisher','pages','cover','series','lang'])o[k]=(got.find(g=>g[k])||{})[k]||'';
+  const rs=await Promise.allSettled([fromNL(isbn),fromKakao(isbn),fromGoogle(isbn),fromOL(isbn)]);
+  if(rs[0].status==='rejected')keyErr('국립중앙도서관',rs[0].reason);if(rs[1].status==='rejected')keyErr('카카오',rs[1].reason);
+  const [n,k,g,l]=rs.map(r=>r.status==='fulfilled'?r.value:null);const got=[n,k,g,l].filter(Boolean);
+  const pick=(f,order)=>{for(const s of order)if(s&&s[f])return s[f];return ''};
+  const o={isbn,title:pick('title',[k,n,g,l]),author:pick('author',[k,n,g,l]),publisher:pick('publisher',[k,n,g,l]),pages:pick('pages',[n,g,l]),cover:pick('cover',[k,n,g,l]),series:pick('series',[n]),lang:pick('lang',[g])};
   if(got.length&&!o.cover)o.cover=await probeImg(`https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg?default=false`);
   return got.length?o:null;
 }
@@ -314,7 +430,7 @@ async function onIsbn(raw){
   const isbn=toIsbn13(raw);if(!isbn){toast('ISBN 바코드가 아니에요. 책 뒷면의 978/979로 시작하는 바코드를 찍어 주세요.');return}
   toast('책 정보를 찾는 중…');
   let info=null;try{info=await lookup(isbn)}catch(e){}
-  if(!info){toast(S.key?'책 정보를 찾지 못했어요. 직접 입력해 주세요.':'책 정보를 찾지 못했어요. 설정에 알라딘 키를 넣으면 한글책을 더 잘 찾아요.');openForm({isbn,lang:/^(97889|97911)/.test(isbn)?'ko':'en'});return}
+  if(!info){toast(hasKey()?'책 정보를 찾지 못했어요. 직접 입력해 주세요.':'책 정보를 찾지 못했어요. '+NOKEY);openForm({isbn,lang:/^(97889|97911)/.test(isbn)?'ko':'en'});return}
   const lang=hasHangul(info.title)?'ko':'en';
   openForm({isbn,title:info.title,author:info.author,publisher:info.publisher,pages:info.pages,cover:info.cover,series:info.series,lang});
   if(!info.pages)toast('쪽수 정보가 없어요. 쪽수를 직접 넣어 주세요.');
@@ -346,14 +462,15 @@ function openForm(r){
   const prev=r.title?mine().filter(x=>x.id!==r.id&&((r.isbn&&x.isbn===r.isbn)||x.title===r.title)).length:0;
   $('#dinfo').textContent=[r.isbn?'ISBN '+r.isbn:'',prev?`전에 ${prev}번 기록한 책이에요`:''].filter(Boolean).join(' · ');
   const img=$('#fcov');img.hidden=!fCover;if(fCover)img.src=fCover;
+  $('#fcands').hidden=true;$('#fcands').innerHTML='';
   setLang(r.lang||(r.title&&!hasHangul(r.title)?'en':'ko'));
-  $('#ft').value=r.title||'';$('#fa').value=r.author||'';$('#fp').value=r.publisher||'';$('#fpg').value=r.pages||'';
+  $('#ft').value=r.title||'';$('#fa').value=r.author||'';$('#fp').value=r.publisher||'';$('#fpg').value=r.pages||'';$('#ftm').value=r.id?tm(r):1;
   $('#fd').value=r.date||today();$('#fr').value=r.rating||'재미있다.';$('#fc').value=r.category||'';$('#fs').value=r.series||'';$('#fl').value=r.level||'';$('#fo').checked=!!r.owned;$('#fm').value=r.memo||'';
   $('#bf').dataset.isbn=r.isbn||'';$('#fdel').hidden=!r.id;
   $('#dlg').showModal();
 }
 async function submitForm(){
-  const o={title:$('#ft').value.trim(),author:$('#fa').value.trim(),publisher:$('#fp').value.trim(),pages:+$('#fpg').value||0,date:$('#fd').value,rating:$('#fr').value,category:$('#fc').value,series:$('#fs').value.trim(),level:$('#fl').value.trim(),owned:$('#fo').checked,memo:$('#fm').value.trim(),lang:fLang,cover:fCover,isbn:$('#bf').dataset.isbn};
+  const o={title:$('#ft').value.trim(),author:$('#fa').value.trim(),publisher:$('#fp').value.trim(),pages:+$('#fpg').value||0,times:$('#ftm').value===''?1:Math.max(0,+$('#ftm').value||0),date:$('#fd').value,rating:$('#fr').value,category:$('#fc').value,series:$('#fs').value.trim(),level:$('#fl').value.trim(),owned:$('#fo').checked,memo:$('#fm').value.trim(),lang:fLang,cover:fCover,isbn:$('#bf').dataset.isbn};
   if(!o.title||!o.date)return;
   if(editing)Object.assign(editing,o);else S.records.push({id:uid(),child:S.child,ts:Date.now(),...o});
   await save();$('#dlg').close();toast(editing?'고쳤어요.':`기록했어요. ${num(o.pages)}쪽`);render();
@@ -377,7 +494,7 @@ async function importFile(file){
       let level='';const m=t.match(/^\[([^\]]+)\]\s*(.*)$/);if(m){level=m[1];t=m[2].trim()}
       const pages=+String(r[c.pg]||'').replace(/[^\d]/g,'')||0;
       const k=`${date}|${t}|${pages}`;if(keys.has(k)){skip++;return}keys.add(k);
-      S.records.push({id:uid(),child:S.child,ts:now-i,title:t,level,lang:mode==='auto'?(hasHangul(t)?'ko':'en'):mode,category:c.cat>=0?String(r[c.cat]).trim():'',owned:c.own>=0&&/o|y|있/i.test(r[c.own]),series:c.ser>=0?String(r[c.ser]).trim():'',author:c.au>=0?String(r[c.au]).trim():'',publisher:c.pub>=0?String(r[c.pub]).trim():'',pages,date,times:c.cnt>=0?String(r[c.cnt]):'',rating:c.rt>=0?String(r[c.rt]).trim():'',cover:'',isbn:'',memo:'',oldNo:c.no>=0?String(r[c.no]):''});add++;
+      S.records.push({id:uid(),child:S.child,ts:now-i,title:t,level,lang:mode==='auto'?(hasHangul(t)?'ko':'en'):mode,category:c.cat>=0?String(r[c.cat]).trim():'',owned:c.own>=0&&/o|y|있/i.test(r[c.own]),series:c.ser>=0?String(r[c.ser]).trim():'',author:c.au>=0?String(r[c.au]).trim():'',publisher:c.pub>=0?String(r[c.pub]).trim():'',pages,date,times:c.cnt>=0&&String(r[c.cnt]).trim()!==''&&!isNaN(+r[c.cnt])?+r[c.cnt]:1,rating:c.rt>=0?String(r[c.rt]).trim():'',cover:'',isbn:'',memo:'',oldNo:c.no>=0?String(r[c.no]):''});add++;
     });
     await save();msg.textContent=`${S.child}: ${num(add)}권을 불러왔어요.`+(skip?` 이미 있던 ${num(skip)}권은 건너뛰었어요.`:'')+(bad?` 날짜나 제목이 없는 ${num(bad)}줄은 제외했어요.`:'');toast(`${num(add)}권을 불러왔어요.`);renderKids();
   }catch(e){msg.textContent='불러오지 못했어요: '+e.message}
@@ -393,8 +510,8 @@ async function restore(file){
     await save();toast(`${num(add)}개 기록을 합쳤어요.`);render();
   }catch(e){toast('불러오지 못했어요: '+e.message)}
 }
-function exportCsv(){const h=['아이','구분','레벨','제목','시리즈','지은이','출판사','쪽수','읽은날짜','평가','영역','우리집책장','ISBN','메모'];const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-  const rows=[...S.records].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.child,r.lang==='en'?'영어책':'한글책',r.level,r.title,r.series,r.author,r.publisher,r.pages,r.date,r.rating,r.category,r.owned?'O':'',r.isbn,r.memo].map(q).join(','));
+function exportCsv(){const h=['아이','구분','레벨','제목','시리즈','지은이','출판사','쪽수','횟수','읽은날짜','평가','영역','우리집책장','ISBN','메모'];const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const rows=[...S.records].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.child,r.lang==='en'?'영어책':'한글책',r.level,r.title,r.series,r.author,r.publisher,r.pages,tm(r),r.date,r.rating,r.category,r.owned?'O':'',r.isbn,r.memo].map(q).join(','));
   download(`독서기록_${today()}.csv`,'﻿'+[h.join(','),...rows].join('\r\n'),'text/csv')}
 
 /* ---------- 이벤트 ---------- */
@@ -407,6 +524,12 @@ $('#isbnform').onsubmit=e=>{e.preventDefault();const v=$('#isbn').value;if(v.tri
 document.addEventListener('click',e=>{const b=e.target.closest('.book');if(b){const r=S.records.find(x=>x.id===b.dataset.id);if(r)openForm(r)}});
 $('#flangseg').onclick=e=>{const b=e.target.closest('button');if(b)setLang(b.dataset.v)};
 $('#bf').onsubmit=e=>{e.preventDefault();submitForm()};
+let cands=[];
+$('#fcfind').onclick=async()=>{const q=$('#ft').value.trim();if(!q){toast('제목을 먼저 넣어 주세요.');return}
+  const box=$('#fcands');box.hidden=false;box.innerHTML='<span class="mute">찾는 중…</span>';
+  cands=await searchBooks(q);
+  box.innerHTML=cands.length?cands.map((c,i)=>`<button type="button" data-ci="${i}" title="${esc(c.title+' / '+(c.publisher||''))}"><img src="${esc(c.cover)}" alt="" referrerpolicy="no-referrer"></button>`).join('')+'<button type="button" data-ci="-1" style="padding:0 10px">표지 없음</button>':`<span class="mute">${S.kakaoKey?'찾은 표지가 없어요.':'찾은 표지가 없어요. 설정에 카카오 키를 넣으면 한글책 표지를 더 잘 찾아요.'}</span>`};
+$('#fcands').onclick=e=>{const b=e.target.closest('[data-ci]');if(!b)return;const i=+b.dataset.ci;fCover=i<0?'':cands[i].cover;if(i>=0&&!$('#bf').dataset.isbn&&cands[i].isbn)$('#bf').dataset.isbn=cands[i].isbn;const img=$('#fcov');img.hidden=!fCover;if(fCover)img.src=fCover;$('#fcands').querySelectorAll('button').forEach(x=>x.style.borderColor=x===b?'var(--acc)':'')};
 $('#fcancel').onclick=()=>$('#dlg').close();
 $('#fdel').onclick=async()=>{if(!editing||!confirm(`"${editing.title}" 기록을 지울까요?`))return;S.records=S.records.filter(r=>r!==editing);await save();$('#dlg').close();toast('지웠어요.');render()};
 $('#year').onchange=e=>{statYear=e.target.value;renderStats()};
@@ -418,9 +541,12 @@ $('#kidlist').onclick=async e=>{const r=e.target.closest('[data-ren]'),d=e.targe
   if(r){const o=r.dataset.ren,n=(prompt('새 이름',o)||'').trim();if(!n||n===o||S.children.includes(n))return;S.children=S.children.map(c=>c===o?n:c);S.records.forEach(x=>{if(x.child===o)x.child=n});if(S.child===o)S.child=n;await save();render()}
   if(d){const o=d.dataset.delkid,c=S.records.filter(x=>x.child===o).length;if(!confirm(`${o}의 기록 ${c}권을 모두 지울까요? 되돌릴 수 없어요.`))return;S.records=S.records.filter(x=>x.child!==o);S.children=S.children.filter(x=>x!==o);if(S.child===o)S.child=S.children[0];await save();render()}};
 $('#impfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
+$('#dday').onchange=dayText;$('#dcopy').onclick=copyDay;
+for(const id of ['ocv','osr','ort','oau','osum']){const el=$('#'+id);try{const v=localStorage.getItem('opt_'+id);if(v!==null)el.checked=v==='1'}catch(e){}el.onchange=()=>{try{localStorage.setItem('opt_'+id,el.checked?'1':'0')}catch(e){}dayText()}}
+$('#cmode').onclick=async e=>{const b=e.target.closest('button');if(!b)return;S.countMode=b.dataset.v;await save();renderSet();toast(S.countMode==='times'?'쪽수를 읽은 횟수만큼 곱해서 셉니다.':'쪽수를 한 번만 셉니다.')};
 $('#bak').onclick=backup;$('#csv').onclick=exportCsv;
 $('#restore').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
-$('#keyform').onsubmit=async e=>{e.preventDefault();S.key=$('#key').value.trim();await save();toast(S.key?'알라딘 키를 저장했어요.':'키를 지웠어요.')};
+$('#keyform').onsubmit=async e=>{e.preventDefault();S.nlKey=$('#nlkey').value.trim();S.kakaoKey=$('#kakey').value.trim();keyWarned={};await save();toast(hasKey()?'키를 저장했어요.':'키를 지웠어요.')};
 
 (async()=>{
   try{const m=await kvGet('meta');if(m)Object.assign(S,m);S.records=(await kvGet('records'))||[]}catch(e){toast('저장소를 열 수 없어요. 다른 브라우저로 열어 보세요.')}
