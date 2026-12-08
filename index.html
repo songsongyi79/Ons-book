@@ -276,7 +276,8 @@ dialog form{padding:20px}
 </dialog>
 <dialog id="ldlg">
   <form method="dialog" id="lf">
-    <div class="dhead"><img id="lcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="ltitle">집중듣기</h2><p class="mute" id="linfo" style="margin:4px 0 0"></p></div></div>
+    <div class="dhead"><img id="lcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="ltitle">집중듣기</h2><p class="mute" id="linfo" style="margin:4px 0 0"></p><button type="button" class="btn ghost" id="lcfind" style="margin-top:8px;min-height:40px;padding:6px 12px">표지 찾기</button></div></div>
+    <div class="cands" id="lcands" hidden></div>
     <div class="seg2" id="llangseg"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button></div>
     <label>제목<input id="lt" required></label>
     <div class="grid2">
@@ -380,6 +381,7 @@ function openListen(r){
   setLLang(r.lang||(r.title&&hasHangul(r.title)?'ko':'en'));
   $('#lt').value=r.title||'';$('#ld').value=r.date||today();
   const img=$('#lcov');img.hidden=!lBase.cover;if(lBase.cover)img.src=lBase.cover;
+  $('#lcands').hidden=true;$('#lcands').innerHTML='';
   const prev=(r.title||r.isbn)?mineL().filter(x=>bk(x)===bk(r)&&x.id!==r.id).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)):[];
   $('#lmin').value=r.id?r.minutes:(prev.length?prev[prev.length-1].minutes:'');
   $('#linfo').textContent=r.id?`이 책 집중듣기 총 ${prev.length+1}회`:prev.length?`이번이 ${prev.length+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?'처음 듣는 책이에요':'');
@@ -524,6 +526,8 @@ async function searchBooks(q){
   const [a,b]=await Promise.allSettled([kakao(q,'title'),nl('title='+encodeURIComponent(q))]);
   if(a.status==='rejected')keyErr('카카오',a.reason);if(b.status==='rejected')keyErr('국립중앙도서관',b.reason);
   out=[...(a.value||[]),...(b.value||[])].filter(x=>x.cover);
+  if(!out.length){try{const d=await fetch(`https://openlibrary.org/search.json?title=${encodeURIComponent(q)}&limit=8&fields=title,cover_i,isbn,publisher,author_name,number_of_pages_median`).then(r=>r.json());
+    out=(d.docs||[]).filter(x=>x.cover_i).map(x=>({title:x.title,author:(x.author_name||[])[0],publisher:(x.publisher||[])[0],pages:x.number_of_pages_median,cover:`https://covers.openlibrary.org/b/id/${x.cover_i}-M.jpg`,isbn:(x.isbn||[]).find(i=>/^97[89]\d{10}$/.test(i))}))}catch(e){}}
   if(!out.length){try{const d=await fetch(`https://www.googleapis.com/books/v1/volumes?q=intitle:${encodeURIComponent(q)}&maxResults=8`).then(r=>r.json());
     out=(d.items||[]).map(x=>x.volumeInfo).filter(v=>v.imageLinks).map(v=>({title:v.title,publisher:v.publisher,cover:(v.imageLinks.thumbnail||'').replace(/^http:/,'https:'),isbn:((v.industryIdentifiers||[]).find(i=>i.type==='ISBN_13')||{}).identifier}))}catch(e){}}
   return out;
@@ -762,12 +766,22 @@ document.addEventListener('click',e=>{const b=e.target.closest('.book');if(b){co
 $('#flangseg').onclick=e=>{const b=e.target.closest('button');if(b)setLang(b.dataset.v)};
 $('#fchips').onclick=e=>{const b=e.target.closest('[data-m]');if(b)$('#fmin').value=b.dataset.m};
 $('#bf').onsubmit=e=>{e.preventDefault();submitForm()};
-let cands=[];
-$('#fcfind').onclick=async()=>{const q=$('#ft').value.trim();if(!q){toast('제목을 먼저 넣어 주세요.');return}
-  const box=$('#fcands');box.hidden=false;box.innerHTML='<span class="mute">찾는 중…</span>';
-  cands=await searchBooks(q);
-  box.innerHTML=cands.length?cands.map((c,i)=>`<button type="button" data-ci="${i}" title="${esc(c.title+' / '+(c.publisher||''))}"><img src="${esc(c.cover)}" alt="" referrerpolicy="no-referrer"></button>`).join('')+'<button type="button" data-ci="-1" style="padding:0 10px">표지 없음</button>':`<span class="mute">${S.kakaoKey?'찾은 표지가 없어요.':'찾은 표지가 없어요. 설정에 카카오 키를 넣으면 한글책 표지를 더 잘 찾아요.'}</span>`};
-$('#fcands').onclick=e=>{const b=e.target.closest('[data-ci]');if(!b)return;const i=+b.dataset.ci;fCover=i<0?'':cands[i].cover;if(i>=0&&!$('#bf').dataset.isbn&&cands[i].isbn)$('#bf').dataset.isbn=cands[i].isbn;const img=$('#fcov');img.hidden=!fCover;if(fCover)img.src=fCover;$('#fcands').querySelectorAll('button').forEach(x=>x.style.borderColor=x===b?'var(--acc)':'')};
+/* 표지 찾기: 책 기록(f)과 집중듣기(l) 공용. 제목을 넣고 나면 자동으로 찾아 첫 번째 표지를 넣어 둔다 */
+const CF={
+  f:{t:'#ft',box:'#fcands',img:'#fcov',list:[],seq:0,get:()=>fCover,set:c=>{fCover=c.cover||'';const f=$('#bf');if(c.isbn&&!f.dataset.isbn)f.dataset.isbn=c.isbn;if(c.author&&!$('#fa').value)$('#fa').value=c.author;if(c.publisher&&!$('#fp').value)$('#fp').value=c.publisher;if(+c.pages&&!$('#fpg').value)$('#fpg').value=+c.pages}},
+  l:{t:'#lt',box:'#lcands',img:'#lcov',list:[],seq:0,get:()=>lBase.cover,set:c=>{lBase.cover=c.cover||'';if(c.isbn&&!lBase.isbn)lBase.isbn=c.isbn;if(c.author&&!lBase.author)lBase.author=c.author;if(c.publisher&&!lBase.publisher)lBase.publisher=c.publisher}}};
+function pickCover(k,i){const C=CF[k],c=i<0?{cover:''}:C.list[i];C.set(c);const img=$(C.img);img.hidden=!C.get();if(C.get())img.src=C.get();
+  $(C.box).querySelectorAll('button').forEach(x=>x.style.borderColor=+x.dataset.ci===i?'var(--acc)':'')}
+async function findCover(k,auto){const C=CF[k],q=$(C.t).value.trim();if(!q){if(!auto)toast('제목을 먼저 넣어 주세요.');return}
+  const box=$(C.box),my=++C.seq;box.hidden=false;box.innerHTML='<span class="mute">표지 찾는 중…</span>';
+  const list=await searchBooks(q);if(my!==C.seq)return;C.list=list;
+  box.innerHTML=list.length?list.map((c,i)=>`<button type="button" data-ci="${i}" title="${esc(c.title+' / '+(c.publisher||''))}"><img src="${esc(c.cover)}" alt="" referrerpolicy="no-referrer"></button>`).join('')+'<button type="button" data-ci="-1" style="padding:0 10px">표지 없음</button>':`<span class="mute">${S.kakaoKey?'찾은 표지가 없어요. 제목을 조금 바꿔서 다시 찾아보세요.':'찾은 표지가 없어요. 설정에 카카오 키를 넣으면 한글책 표지를 더 잘 찾아요.'}</span>`;
+  if(list.length&&(auto||!C.get()))pickCover(k,0);
+  if(list.length&&auto)toast('표지를 찾아 넣었어요. 다른 표지는 아래에서 고를 수 있어요.')}
+for(const k of ['f','l']){const C=CF[k];
+  $(C.t).addEventListener('change',()=>{if(!C.get()&&$(C.t).value.trim().length>=2)findCover(k,true)});
+  $(C.box).onclick=e=>{const b=e.target.closest('[data-ci]');if(b)pickCover(k,+b.dataset.ci)}}
+$('#fcfind').onclick=()=>findCover('f',false);$('#lcfind').onclick=()=>findCover('l',false);
 $('#fcancel').onclick=()=>$('#dlg').close();
 $('#fdel').onclick=async()=>{if(!editing||!confirm(`"${editing.title}" 기록을 지울까요?`))return;S.records=S.records.filter(r=>r!==editing);await save();$('#dlg').close();toast('지웠어요.');render()};
 $('#year').onchange=e=>{statYear=e.target.value;renderStats()};
