@@ -225,7 +225,7 @@ dialog form{padding:20px}
     </div>
     <div class="card">
       <h3 style="font-size:20px;margin-bottom:6px">이전 앱 기록 불러오기</h3>
-      <p class="note">이전 앱에서 내려받은 엑셀 파일(.xls/.xlsx)을 선택하세요. 지금 선택된 아이의 기록으로 들어가고, 이미 있는 기록(같은 날짜·제목·쪽수)은 건너뜁니다.</p>
+      <p class="note">이전 앱에서 내려받은 엑셀 파일(.xls/.xlsx)을 선택하세요. <b>읽은책 목록</b>과 <b>집중듣기 목록</b> 모두 여기서 불러오면 돼요(파일 종류는 자동으로 알아봐요). 지금 선택된 아이의 기록으로 들어가고, 이미 있는 기록은 건너뜁니다.</p>
       <div class="grid2">
         <label>어떤 책인가요?<select id="implang"><option value="ko">한글책</option><option value="en">영어책</option><option value="auto">제목으로 자동 구분</option></select></label>
         <label>파일<input type="file" id="impfile" accept=".xls,.xlsx,.csv"></label>
@@ -334,7 +334,10 @@ const mineL=()=>S.listens.filter(r=>r.child===S.child);
 const fmtMin=m=>{m=Math.round(+m||0);const h=Math.floor(m/60),r=m%60;return h?`${h}시간${r?' '+r+'분':''}`:`${r}분`};
 const LANGNAME={ko:'한글책',en:'영어책'};
 const ofLang=(rs,l)=>rs.filter(r=>(r.lang==='en'?'en':'ko')===l);
-const sumL=ls=>({n:ls.length,min:ls.reduce((a,x)=>a+(+x.minutes||0),0),books:new Set(ls.map(x=>bk(x))).size});
+const ltm=x=>+x.times>0?+x.times:1;
+const cntL=ls=>ls.reduce((a,x)=>a+ltm(x),0);
+const cntP=ls=>ls.reduce((a,x)=>a+ltm(x)+(+x.prior||0),0);/* 날짜 모르는 이전 횟수까지 포함한 책별 누적 */
+const sumL=ls=>({n:cntL(ls),min:ls.reduce((a,x)=>a+(+x.minutes||0),0),books:new Set(ls.map(x=>bk(x))).size});
 const bk=r=>r.isbn?'i:'+r.isbn:'t:'+String(r.title||'').replace(/\s/g,'').toLowerCase();
 let mode='read';try{mode=localStorage.getItem('mode')||'read'}catch(e){}
 const hasKey=()=>!!(S.nlKey||S.kakaoKey);
@@ -376,13 +379,13 @@ function renderAdd(){
 let lN=30;
 function lbookList(){
   const m=new Map();
-  for(const x of [...mineL()].sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0))){const k=bk(x);const b=m.get(k)||{k,n:0,min:0};b.n++;b.min+=+x.minutes||0;Object.assign(b,{title:x.title,cover:x.cover||b.cover,lang:x.lang,isbn:x.isbn,author:x.author,publisher:x.publisher,last:x.date});m.set(k,b)}
+  for(const x of [...mineL()].sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0))){const k=bk(x);const b=m.get(k)||{k,n:0,min:0};b.n+=ltm(x)+(+x.prior||0);b.min+=(+x.minutes||0)+(+x.priorMin||0);Object.assign(b,{title:x.title,cover:x.cover||b.cover,lang:x.lang,isbn:x.isbn,author:x.author,publisher:x.publisher,last:x.date});m.set(k,b)}
   return [...m.values()].sort((a,b)=>b.last.localeCompare(a.last));
 }
 function renderListen(){
   const td=mineL().filter(x=>x.date===today()).sort((a,b)=>(a.ts||0)-(b.ts||0)),t=sumL(td);
   $('#ltoday').textContent=td.length?`오늘 ${fmtMin(t.min)} · ${t.n}회`:'오늘 기록 없음';
-  $('#lsess').innerHTML=td.map(x=>`<div class="book lsess" data-lid="${esc(x.id)}">${cover(x)}<div><div class="t">${esc(x.title)}</div><div class="s">오늘 ${esc(LANGNAME[x.lang]||'')}</div></div><div class="p">${fmtMin(x.minutes)}</div></div>`).join('');
+  $('#lsess').innerHTML=td.map(x=>`<div class="book lsess" data-lid="${esc(x.id)}">${cover(x)}<div><div class="t">${esc(x.title)}</div><div class="s">오늘 ${esc(LANGNAME[x.lang]||'')}</div></div><div class="p">${fmtMin(x.minutes)}${ltm(x)>1?` <span class="tag">${ltm(x)}회</span>`:''}</div></div>`).join('');
   const q=$('#lq').value.trim().toLowerCase(),all=lbookList().filter(b=>!q||String(b.title).toLowerCase().includes(q));
   $('#lbooks').innerHTML=all.slice(0,lN).map(b=>`<div class="book lbook" data-lk="${esc(b.k)}">${cover(b)}<div><div class="t">${esc(b.title)}</div><div class="s">총 ${fmtMin(b.min)} · 마지막 ${esc(b.last)}</div></div><div class="p"><b>${num(b.n)}회</b></div></div>`).join('')||'<p class="mute">아직 집중듣기 기록이 없어요. 위에서 바코드를 찍어 시작하세요.</p>';
   $('#lmore').hidden=all.length<=lN;
@@ -398,8 +401,9 @@ function openListen(r){
   $('#lcands').hidden=true;$('#lcands').innerHTML='';
   const prev=(r.title||r.isbn)?mineL().filter(x=>bk(x)===bk(r)&&x.id!==r.id).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)):[];
   $('#lmin').value=r.id?r.minutes:(prev.length?prev[prev.length-1].minutes:'');$('#lmemo').value=r.id?(r.memo||''):'';
-  $('#linfo').textContent=r.id?`이 책 집중듣기 총 ${prev.length+1}회`:prev.length?`이번이 ${prev.length+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?'처음 듣는 책이에요':'');
-  $('#lhist').innerHTML=prev.length?prev.slice(-10).reverse().map(x=>`<div><span>${esc(x.date)} · ${fmtMin(x.minutes)}</span><button type="button" data-hdel="${esc(x.id)}">지우기</button></div>`).join(''):'';
+  const pc=cntP(prev);
+  $('#linfo').textContent=r.id?`이 책 집중듣기 총 ${pc+ltm(r)+(+r.prior||0)}회`+(+r.prior?` (이전 앱 ${r.prior}회 포함)`:''):prev.length?`이번이 ${pc+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?'처음 듣는 책이에요':'');
+  $('#lhist').innerHTML=prev.length?prev.slice(-10).reverse().map(x=>`<div><span>${esc(x.date)} · ${fmtMin(x.minutes)}${ltm(x)>1?` · ${ltm(x)}회`:''}</span><button type="button" data-hdel="${esc(x.id)}">지우기</button></div>`).join(''):'';
   $('#ldel').hidden=!r.id;
   if(!$('#ldlg').open)$('#ldlg').showModal();
 }
@@ -408,7 +412,7 @@ async function submitListen(){
   if(!o.title||!o.date||!o.minutes){toast('제목, 날짜, 시간을 넣어 주세요.');return}
   if(lEditing)Object.assign(lEditing,o);else S.listens.push({id:uid(),child:S.child,ts:Date.now(),...o});
   await save();$('#ldlg').close();
-  const n=mineL().filter(x=>bk(x)===bk(o)).length;
+  const n=cntP(mineL().filter(x=>bk(x)===bk(o)));
   toast(lEditing?'고쳤어요.':`기록했어요. ${fmtMin(o.minutes)} · 이 책 ${n}회째`);render();
 }
 async function onIsbnListen(isbn){
@@ -443,8 +447,8 @@ function dayModel(day){
       groups:[g.filter(r=>tm(r)>0),g.filter(r=>tm(r)===0)].filter(x=>x.length).map(x=>({covers:o('ocv')?x.filter(r=>r.cover).map(r=>({src:r.cover,title:r.title})):[],lines:x.flatMap(r=>withNote(lineOf(r),r))}))})}
   if(ls.length){const all=mineL(),t=sumL(ls),seen=new Set(),cov=[];
     for(const x of ls){if(o('ocv')&&x.cover&&!seen.has(bk(x))){seen.add(bk(x));cov.push({src:x.cover,title:x.title})}}
-    secs.push({name:'집중듣기',color:COL.listen,sum:`${fmtMin(t.min)} · ${t.n}회`,groups:[{covers:cov,lines:ls.flatMap(x=>{const nth=all.filter(z=>bk(z)===bk(x)&&(z.date<x.date||(z.date===x.date&&(z.ts||0)<=(x.ts||0)))).length;
-      return withNote([{t:x.title,c:'#222'},{t:` ${fmtMin(x.minutes)} (${nth}회째)`,c:'#888'}],x)})}]})}
+    secs.push({name:'집중듣기',color:COL.listen,sum:`${fmtMin(t.min)} · ${t.n}회`,groups:[{covers:cov,lines:ls.flatMap(x=>{const nth=cntP(all.filter(z=>bk(z)===bk(x)&&(z.date<x.date||(z.date===x.date&&(z.ts||0)<=(x.ts||0))))),t=ltm(x);
+      return withNote([{t:(x.level?'['+x.level+'] ':'')+x.title,c:'#222'},{t:t>1?` ${fmtMin(x.minutes)} · ${t}회 (${nth}회째까지)`:` ${fmtMin(x.minutes)} (${nth}회째)`,c:'#888'}],x)})}]})}
   const cum=[];
   if(o('osum')&&secs.length){const ym=day.slice(0,7),yy=String(y),rr=mine(),ll=mineL(),f=(p)=>{const a=rr.filter(r=>p(r.date)),b=ll.filter(r=>p(r.date));const pl=l=>{const s=sumBy(ofLang(a,l));return `${LANGNAME[l]} ${num(s.pages)}쪽${s.min?'('+fmtMin(s.min)+')':''}`};return `${pl('ko')} · ${pl('en')} · 집중듣기 ${fmtMin(sumL(b).min)}`};
     cum.push(`${m}월 누적: `+f(x=>x.startsWith(ym)&&x<=day),`${y}년 누적: `+f(x=>x.startsWith(yy)&&x<=day))}
@@ -592,7 +596,11 @@ function renderStats(){
   const hd=(L?'<th>횟수</th><th>책 수</th><th>시간</th>':'<th>권수</th><th>읽은 횟수</th><th>쪽수</th><th>시간</th>')+'<th>하루 평균</th>',row=(lab,s,d)=>(L?`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.books)}</td><td><b>${fmtMin(s.min)}</b></td>`:`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.reads)}</td><td><b>${num(s.pages)}</b></td><td>${s.min?fmtMin(s.min):'-'}</td>`)+`<td>${perDay(s.min,d)}</td>`;
   $('#mtable').innerHTML=`<tr><th>월</th>${hd}</tr>`+months.map((m,i)=>`<tr>${row(i+1+'월',m,daysM(Y,i+1))}</tr>`).join('')+`<tr>${row('<b>합계</b>',t,dY)}</tr>`;
   const first=src.reduce((a,r)=>r.date<a?r.date:a,td),dAll=Math.max(1,Math.round((new Date(td)-new Date(first))/864e5)+1);
-  $('#ytable').innerHTML=`<tr><th>연도</th>${hd}</tr>`+ys.map(y=>`<tr>${row(y,f(src.filter(r=>r.date.startsWith(y))),daysY(+y))}</tr>`).join('')+`<tr>${row('<b>전체</b>',f(src),dAll)}</tr>`;
+  const pr=L?src.filter(r=>+r.prior>0):[],pS={n:pr.reduce((a,r)=>a+(+r.prior),0),books:pr.length,min:pr.reduce((a,r)=>a+(+r.priorMin||0),0)};
+  const all=f(src),allS=L?{n:all.n+pS.n,books:all.books,min:all.min+pS.min}:all;
+  $('#ytable').innerHTML=`<tr><th>연도</th>${hd}</tr>`+ys.map(y=>`<tr>${row(y,f(src.filter(r=>r.date.startsWith(y))),daysY(+y))}</tr>`).join('')
+    +(pS.n?`<tr>${row('이전 앱<br><small>날짜 모름</small>',pS,0)}</tr>`:'')+`<tr>${row('<b>전체</b>',allS,dAll)}</tr>`;
+  if(L&&pS.n)$('#ynote').textContent=($('#ynote').textContent?$('#ynote').textContent+' ':'')+`이전 앱에서 불러온 책은 마지막으로 들은 날짜에 1회만 들어가요. 그 전에 들은 ${num(pS.n)}회는 날짜를 몰라서 연도별 표의 "이전 앱"과 "전체"에만 들어가요.`;
 }
 
 /* ---------- 목록 ---------- */
@@ -610,7 +618,7 @@ function renderList(){
 
 /* ---------- 설정 ---------- */
 function renderSet(){
-  $('#kidlist').innerHTML=S.children.map(c=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(c)} <span class="mute">${num(S.records.filter(r=>r.child===c).length)}권</span></span><span class="row"><button class="btn ghost" data-ren="${esc(c)}">이름 바꾸기</button>${S.children.length>1?`<button class="btn ghost" data-delkid="${esc(c)}" style="color:var(--acc)">삭제</button>`:''}</span></div>`).join('');
+  $('#kidlist').innerHTML=S.children.map(c=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(c)} <span class="mute">${num(S.records.filter(r=>r.child===c).length)}권 · 집중듣기 ${num(cntP(S.listens.filter(r=>r.child===c)))}회</span></span><span class="row"><button class="btn ghost" data-ren="${esc(c)}">이름 바꾸기</button>${S.children.length>1?`<button class="btn ghost" data-delkid="${esc(c)}" style="color:var(--acc)">삭제</button>`:''}</span></div>`).join('');
   $('#nlkey').value=S.nlKey||'';$('#kakey').value=S.kakaoKey||'';
   document.querySelectorAll('#cmode button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.countMode));
   $('#lastbak').textContent=S.lastBackup?`마지막 백업: ${S.lastBackup}`:'아직 백업한 적이 없어요.';
@@ -734,6 +742,22 @@ async function submitForm(){
 
 /* ---------- 이전 기록 불러오기 ---------- */
 function xlDate(v){v=String(v).trim();if(/^\d{4}[-./]\d{1,2}[-./]\d{1,2}/.test(v)){const p=v.split(/[-./\s]/);return `${p[0]}-${pad(p[1])}-${pad(p[2])}`}if(/^\d+(\.\d+)?$/.test(v)&&+v>20000){const d=new Date(Math.round((+v-25569)*864e5));return d.toISOString().slice(0,10)}return ''}
+/* 집중듣기 목록: 한 줄 = 책 한 권. 횟수 = 그 책을 지금까지 들은 총 횟수, 날짜 = 마지막으로 들은 날, 집듣시간 = 한 번 듣는 시간.
+   마지막 날짜에 1회를 기록하고, 나머지(횟수-1)는 날짜를 모르는 이전 횟수(prior)로 보관 → 책별 누적 횟수에는 들어가고 날짜별 통계에는 따로 표시 */
+const toMin=v=>{v=String(v||'');const h=+(v.match(/(\d+)\s*시간/)||[0,0])[1],m=+(v.match(/(\d+)\s*분/)||[0,0])[1];if(h||m)return h*60+m;const n=+v.replace(/[^\d.]/g,'');return isNaN(n)?0:Math.round(n)};
+async function importListens(rows,hi,c,ct,msg){
+  const keys=new Set(mineL().map(r=>`${r.date}|${r.title}|${r.oldNo||''}`));let add=0,skip=0,bad=0,sess=0;const now=Date.now();
+  rows.slice(hi+1).forEach((r,i)=>{
+    let t=String(r[c.title]||'').trim();const date=xlDate(r[c.dt]);if(!t||!date){bad++;return}
+    let level='';const m=t.match(/^\[([^\]]+)\]\s*(.*)$/);if(m){level=m[1];t=m[2].trim()}
+    const oldNo=c.no>=0?String(r[c.no]):'',k=`${date}|${t}|${oldNo}`;if(keys.has(k)){skip++;return}keys.add(k);
+    const times=c.cnt>=0&&String(r[c.cnt]).trim()!==''&&+r[c.cnt]>0?Math.round(+r[c.cnt]):1,each=ct>=0?toMin(r[ct]):0;
+    S.listens.push({id:uid(),child:S.child,ts:now-i,title:t,level,lang:hasHangul(t)?'ko':'en',minutes:each,prior:times-1,priorMin:each*(times-1),category:c.cat>=0?String(r[c.cat]).trim():'',owned:c.own>=0&&/o|y|있/i.test(r[c.own]),series:c.ser>=0?String(r[c.ser]).trim():'',author:c.au>=0?String(r[c.au]).trim():'',publisher:c.pub>=0?String(r[c.pub]).trim():'',pages:+String(r[c.pg]||'').replace(/[^\d]/g,'')||0,rating:c.rt>=0?String(r[c.rt]).trim():'',date,cover:'',isbn:'',memo:'',oldNo});add++;sess+=times;
+  });
+  await save();
+  msg.textContent=(add?`${S.child}: 집중듣기 책 ${num(add)}권(총 ${num(sess)}회)을 불러왔어요. 마지막으로 들은 날짜에 1회씩 들어가고, 그 전 횟수는 책별 누적 횟수와 통계의 "이전 앱(날짜 모름)"에 들어가요.`:`${S.child}: 새로 불러온 집중듣기 기록이 없어요.`)+(skip?` 이미 있던 ${num(skip)}줄은 건너뛰었어요.`:'')+(bad?` 날짜나 제목이 없는 ${num(bad)}줄은 제외했어요.`:'');
+  toast(`집중듣기 책 ${num(add)}권을 불러왔어요.`);renderKids();renderSet();
+}
 async function importFile(file){
   const msg=$('#impmsg');msg.textContent='파일을 읽는 중…';
   try{await loadScript(LIB.xlsx)}catch(e){msg.textContent=e.message;return}
@@ -743,6 +767,7 @@ async function importFile(file){
     const hi=rows.findIndex(r=>r.some(c=>String(c).includes('제목')));if(hi<0)throw new Error('"책제목" 열을 찾지 못했어요.');
     const h=rows[hi].map(c=>String(c).trim()),col=(...ns)=>h.findIndex(x=>ns.some(n=>x.includes(n)));
     const c={no:col('번호'),cat:col('영역'),title:col('제목'),own:col('책장'),ser:col('시리즈'),au:col('작가','지은이','저자'),pub:col('출판사'),pg:col('쪽수','페이지'),dt:col('날짜'),cnt:col('횟수'),rt:col('평가')};
+    if(col('집듣','듣기')>=0){await importListens(rows,hi,c,col('집듣시간','듣기시간','시간'),msg);return}
     const mode=$('#implang').value,keys=new Set(mine().map(r=>`${r.date}|${r.title}|${r.pages}`));
     let add=0,skip=0,bad=0;const now=Date.now();
     rows.slice(hi+1).forEach((r,i)=>{
@@ -752,7 +777,7 @@ async function importFile(file){
       const k=`${date}|${t}|${pages}`;if(keys.has(k)){skip++;return}keys.add(k);
       S.records.push({id:uid(),child:S.child,ts:now-i,title:t,level,lang:mode==='auto'?(hasHangul(t)?'ko':'en'):mode,category:c.cat>=0?String(r[c.cat]).trim():'',owned:c.own>=0&&/o|y|있/i.test(r[c.own]),series:c.ser>=0?String(r[c.ser]).trim():'',author:c.au>=0?String(r[c.au]).trim():'',publisher:c.pub>=0?String(r[c.pub]).trim():'',pages,date,times:c.cnt>=0&&String(r[c.cnt]).trim()!==''&&!isNaN(+r[c.cnt])?+r[c.cnt]:1,rating:c.rt>=0?String(r[c.rt]).trim():'',cover:'',isbn:'',memo:'',oldNo:c.no>=0?String(r[c.no]):''});add++;
     });
-    await save();msg.textContent=`${S.child}: ${num(add)}권을 불러왔어요.`+(skip?` 이미 있던 ${num(skip)}권은 건너뛰었어요.`:'')+(bad?` 날짜나 제목이 없는 ${num(bad)}줄은 제외했어요.`:'');toast(`${num(add)}권을 불러왔어요.`);renderKids();
+    await save();msg.textContent=`${S.child}: ${num(add)}권을 불러왔어요.`+(skip?` 이미 있던 ${num(skip)}권은 건너뛰었어요.`:'')+(bad?` 날짜나 제목이 없는 ${num(bad)}줄은 제외했어요.`:'');toast(`${num(add)}권을 불러왔어요.`);renderKids();renderSet();
   }catch(e){msg.textContent='불러오지 못했어요: '+e.message}
 }
 
@@ -796,7 +821,7 @@ async function restore(file){
 }
 function exportCsv(){const h=['아이','구분','레벨','제목','시리즈','지은이','출판사','쪽수','횟수','읽은날짜','평가','영역','우리집책장','ISBN','메모','시간(분)'];const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   const rows=[...S.records].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.child,r.lang==='en'?'영어책':'한글책',r.level,r.title,r.series,r.author,r.publisher,r.pages,tm(r),r.date,r.rating,r.category,r.owned?'O':'',r.isbn,r.memo,r.minutes||''].map(q).join(','));
-  const lrows=[...S.listens].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.child,'집중듣기('+(LANGNAME[r.lang]||'')+')','',r.title,'',r.author,r.publisher,'','',r.date,'','','',r.isbn,'',r.minutes].map(q).join(','));
+  const lrows=[...S.listens].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.child,'집중듣기('+(LANGNAME[r.lang]||'')+')',r.level,r.title,r.series,r.author,r.publisher,r.pages||'',ltm(r),r.date,r.rating,r.category,r.owned?'O':'',r.isbn,r.memo,r.minutes].map(q).join(','));
   download(`독서기록_${today()}.csv`,'﻿'+[h.join(','),...rows,...lrows].join('\r\n'),'text/csv')}
 
 /* ---------- 이벤트 ---------- */
@@ -849,7 +874,7 @@ $('#more').onclick=()=>{listN+=200;renderList()};
 $('#kidform').onsubmit=async e=>{e.preventDefault();const n=$('#kidname').value.trim();if(!n||S.children.includes(n))return;S.children.push(n);S.child=n;$('#kidname').value='';await save();render()};
 $('#kidlist').onclick=async e=>{const r=e.target.closest('[data-ren]'),d=e.target.closest('[data-delkid]');
   if(r){const o=r.dataset.ren,n=(prompt('새 이름',o)||'').trim();if(!n||n===o||S.children.includes(n))return;S.children=S.children.map(c=>c===o?n:c);[...S.records,...S.listens].forEach(x=>{if(x.child===o)x.child=n});for(const k of Object.keys(S.notes))if(k.startsWith(o+'|')){S.notes[n+k.slice(o.length)]=S.notes[k];delete S.notes[k]}if(S.child===o)S.child=n;await save();render()}
-  if(d){const o=d.dataset.delkid,c=S.records.filter(x=>x.child===o).length,cl=S.listens.filter(x=>x.child===o).length;if(!confirm(`${o}의 기록 ${c}권${cl?`과 집중듣기 ${cl}회`:''}를 모두 지울까요? 되돌릴 수 없어요.`))return;S.records=S.records.filter(x=>x.child!==o);S.listens=S.listens.filter(x=>x.child!==o);for(const k of Object.keys(S.notes))if(k.startsWith(o+'|'))delete S.notes[k];S.children=S.children.filter(x=>x!==o);if(S.child===o)S.child=S.children[0];await save();render()}};
+  if(d){const o=d.dataset.delkid,c=S.records.filter(x=>x.child===o).length,cl=cntP(S.listens.filter(x=>x.child===o));if(!confirm(`${o}의 기록 ${c}권${cl?`과 집중듣기 ${cl}회`:''}를 모두 지울까요? 되돌릴 수 없어요.`))return;S.records=S.records.filter(x=>x.child!==o);S.listens=S.listens.filter(x=>x.child!==o);for(const k of Object.keys(S.notes))if(k.startsWith(o+'|'))delete S.notes[k];S.children=S.children.filter(x=>x!==o);if(S.child===o)S.child=S.children[0];await save();render()}};
 $('#impfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
 $('#dday').onchange=dayText;
 let dnT;$('#dnote').oninput=()=>{const day=$('#dday').value;if(!day)return;const v=$('#dnote').value;if(v.trim())S.notes[noteKey(day)]=v;else delete S.notes[noteKey(day)];clearTimeout(dnT);dnT=setTimeout(async()=>{await save();dayText()},500)};
