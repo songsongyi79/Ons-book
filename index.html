@@ -13,7 +13,7 @@
    PICTURE: 월별 쪽수 막대가 책등처럼 서 있는 책장
    COLOUR and TYPE: 종이색 바탕, 청록(한글책), 겨자색(영어책), 토마토색 강조 / Gowun Dodum + Noto Sans KR
    LAYOUT: 상단 아이 선택, 탭 4개(기록·통계·목록·설정), 휴대폰 한 손 사용 기준 */
-:root{color-scheme:light dark;--bg:light-dark(#fbf8f2,#16171b);--card:light-dark(#ffffff,#212329);--ink:light-dark(#1f2430,#ece8e1);--mute:light-dark(#6b6f7a,#a3a6ad);--line:light-dark(#e8e2d6,#33363e);--ko:#1d6f73;--en:#e0a03a;--li:#7a5cc4;--acc:#e4572e}
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f2,#16171b);--card:light-dark(#ffffff,#212329);--ink:light-dark(#1f2430,#ece8e1);--mute:light-dark(#6b6f7a,#a3a6ad);--line:light-dark(#e8e2d6,#33363e);--ko:#1d6f73;--en:#e0a03a;--li:#7a5cc4;--wa:#a0522d;--acc:#e4572e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
@@ -50,8 +50,8 @@ label>input,label>select,label>textarea{margin-top:4px}
 .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
 .col .v{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;color:var(--mute);white-space:nowrap}
 .seg{border-radius:4px 4px 0 0;min-height:0}
-.seg.ko{background:var(--ko)}.seg.en{background:var(--en)}.seg.li{background:var(--li)}
-.seg2 button.on[data-v=listen]{background:var(--li);color:#fff}
+.seg.ko{background:var(--ko)}.seg.en{background:var(--en)}.seg.li{background:var(--li)}.seg.wa{background:var(--wa)}
+.seg2 button.on[data-v=listen]{background:var(--li);color:#fff}.seg2 button.on[data-v=watch]{background:var(--wa);color:#fff}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 12px}
 .chips button{border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:6px 14px;min-height:40px;font:15px "Noto Sans KR",sans-serif;cursor:pointer}
 .hist{font-size:14px;border-top:1px solid var(--line);margin:4px 0 12px}
@@ -103,7 +103,8 @@ dialog form{padding:20px}
 .cands img{width:60px;display:block;border-radius:3px}
 .note{font-size:14px;color:var(--mute);line-height:1.6}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
-@media(max-width:600px){.figs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.shelf{gap:3px;height:190px}.mlab{gap:3px}.col .v{display:none}table{font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}}
+#quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:600px){#quick{grid-template-columns:repeat(2,minmax(0,1fr))}.figs{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.shelf{gap:3px;height:190px}.mlab{gap:3px}.col .v{display:none}table{font-size:13px}.grid2{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -124,7 +125,8 @@ dialog form{padding:20px}
       <div class="row"><button class="btn pri" id="bakshare2" style="flex:1">지금 백업 보내기</button><button class="btn" id="baklater">나중에</button></div>
     </div>
     <div class="card">
-      <div class="seg2" id="modeseg" style="margin-top:0"><button type="button" data-v="read">책 읽기 기록</button><button type="button" data-v="listen">집중듣기 기록</button></div>
+      <div class="seg2" id="modeseg" style="margin-top:0"><button type="button" data-v="read">책 읽기</button><button type="button" data-v="listen">집중듣기</button><button type="button" data-v="watch">흘려듣기</button></div>
+      <div id="bookin">
       <button class="btn pri scanbtn" id="scan">바코드 찍기</button>
       <div id="scanbox" hidden>
         <div id="cam"><video id="video" playsinline muted></video><div class="guide"></div></div>
@@ -140,6 +142,8 @@ dialog form{padding:20px}
         <input id="isbn" inputmode="numeric" placeholder="ISBN 숫자 입력 (978...)" autocomplete="off">
         <button class="btn" style="flex:none">찾기</button>
       </form>
+      </div>
+      <button class="btn pri scanbtn" id="wadd" hidden style="background:var(--wa);border-color:var(--wa)">흘려듣기 기록하기</button>
     </div>
     <div class="card">
       <div class="row" style="justify-content:space-between"><h2 style="font-size:22px">이번 달</h2><span class="mute" id="monthname"></span></div>
@@ -168,17 +172,17 @@ dialog form{padding:20px}
       <div id="recent"></div>
     </div>
     <div class="card" id="lcard" hidden>
-      <div class="row" style="justify-content:space-between"><h2 style="font-size:20px">집중듣기</h2><span class="mute" id="ltoday"></span></div>
+      <div class="row" style="justify-content:space-between"><h2 style="font-size:20px" id="lcardt">집중듣기</h2><span class="mute" id="ltoday"></span></div>
       <div id="lsess"></div>
-      <h3 style="font-size:17px;margin:14px 0 6px">들은 책 <span class="mute">(누르면 오늘 기록 추가)</span></h3>
-      <input id="lq" placeholder="책 제목 검색">
+      <h3 style="font-size:17px;margin:14px 0 6px"><span id="lbookst">들은 책</span> <span class="mute">(누르면 오늘 기록 추가)</span></h3>
+      <input id="lq" placeholder="제목 검색">
       <div id="lbooks"></div>
       <div class="row" style="justify-content:center"><button class="btn" id="lmore" hidden>더 보기</button></div>
     </div>
   </section>
 
   <section id="v-stats" hidden>
-    <div class="seg2" id="statseg" style="margin-top:0;background:var(--card)"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button><button type="button" data-v="listen">집중듣기</button></div>
+    <div class="seg2" id="statseg" style="margin-top:0;background:var(--card)"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button><button type="button" data-v="listen">집중듣기</button><button type="button" data-v="watch">흘려듣기</button></div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <h2 style="font-size:26px" id="yt"></h2>
@@ -225,9 +229,9 @@ dialog form{padding:20px}
     </div>
     <div class="card">
       <h3 style="font-size:20px;margin-bottom:6px">이전 앱 기록 불러오기</h3>
-      <p class="note">이전 앱에서 내려받은 엑셀 파일(.xls/.xlsx)을 선택하세요. <b>읽은책 목록</b>과 <b>집중듣기 목록</b> 모두 여기서 불러오면 돼요(파일 종류는 자동으로 알아봐요). 지금 선택된 아이의 기록으로 들어가고, 이미 있는 기록은 건너뜁니다.</p>
+      <p class="note">이전 앱에서 내려받은 엑셀 파일(.xls/.xlsx)을 선택하세요. <b>읽은책 목록</b>과 <b>집중듣기 목록</b> 모두 여기서 불러와요. 아래에서 어떤 기록인지 고른 뒤 파일을 선택하세요. 지금 선택된 아이의 기록으로 들어가고, 이미 있는 기록은 건너뜁니다.</p>
       <div class="grid2">
-        <label>어떤 책인가요?<select id="implang"><option value="ko">한글책</option><option value="en">영어책</option><option value="auto">제목으로 자동 구분</option></select></label>
+        <label>어떤 기록인가요?<select id="implang"><option value="ko">읽은책 – 한글책</option><option value="en">읽은책 – 영어책</option><option value="auto">읽은책 – 제목으로 자동 구분</option><option value="listen">집중듣기 목록</option><option value="watch">흘려듣기 목록</option></select></label>
         <label>파일<input type="file" id="impfile" accept=".xls,.xlsx,.csv"></label>
       </div>
       <p class="mute" id="impmsg"></p>
@@ -289,15 +293,16 @@ dialog form{padding:20px}
 </dialog>
 <dialog id="ldlg">
   <form method="dialog" id="lf">
-    <div class="dhead"><img id="lcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="ltitle">집중듣기</h2><p class="mute" id="linfo" style="margin:4px 0 0"></p><button type="button" class="btn ghost" id="lcfind" style="margin-top:8px;min-height:40px;padding:6px 12px">표지 찾기</button></div></div>
+    <div class="dhead"><img id="lcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="ltitle">집중듣기</h2><p class="mute" id="linfo" style="margin:4px 0 0"></p><div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn ghost" id="lcfind" style="min-height:40px;padding:6px 12px">표지 찾기</button><label class="btn ghost" style="margin:0;min-height:40px;padding:6px 12px;color:var(--ink)">사진으로 넣기<input type="file" accept="image/*" id="lcphoto" hidden></label></div></div></div>
     <div class="cands" id="lcands" hidden></div>
     <div class="seg2" id="llangseg"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button></div>
     <label>제목<input id="lt" required></label>
     <div class="grid2">
       <label>날짜<input id="ld" type="date" required></label>
-      <label>집중듣기 시간 (분)<input id="lmin" type="number" inputmode="numeric" min="1" required></label>
+      <label><span id="lminlab">집중듣기 시간 (분)</span><input id="lmin" type="number" inputmode="numeric" min="1" required></label>
+      <label>레벨 <span class="mute">(선택)</span><input id="llevel" placeholder="예: J2"></label>
     </div>
-    <div class="chips" id="lchips"><button type="button" data-m="10">10분</button><button type="button" data-m="15">15분</button><button type="button" data-m="20">20분</button><button type="button" data-m="30">30분</button><button type="button" data-m="40">40분</button><button type="button" data-m="60">60분</button></div>
+    <div class="chips" id="lchips"></div>
     <label>코멘트 <span class="mute">(하루 기록과 이미지에 나와요)</span><textarea id="lmemo" rows="2"></textarea></label>
     <div class="hist" id="lhist"></div>
     <div class="row" style="justify-content:space-between">
@@ -330,7 +335,12 @@ const db=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('readlog',
 async function kvGet(k){const d=await db();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
 async function kvSet(k,v){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}
 const S={records:[],listens:[],notes:{},children:['첫째'],child:'첫째',nlKey:'',kakaoKey:'',lastBackup:'',countMode:'times'};
-const mineL=()=>S.listens.filter(r=>r.child===S.child);
+/* S.listens에는 집중듣기(kind 없음/'listen')와 흘려듣기(kind 'watch')가 함께 들어 있음 */
+const KIND={listen:{name:'집중듣기',thing:'책',col:'#7a5cc4',css:'li',chips:[10,15,20,30,40,60]},watch:{name:'흘려듣기',thing:'영상',col:'#a0522d',css:'wa',chips:[15,30,45,60,90,120]}};
+const kindOf=r=>r.kind==='watch'?'watch':'listen';
+const mineK=k=>S.listens.filter(r=>r.child===S.child&&kindOf(r)===k);
+const mineL=()=>mineK('listen');
+const LK=()=>mode==='watch'?'watch':'listen';
 const fmtMin=m=>{m=Math.round(+m||0);const h=Math.floor(m/60),r=m%60;return h?`${h}시간${r?' '+r+'분':''}`:`${r}분`};
 const LANGNAME={ko:'한글책',en:'영어책'};
 const ofLang=(rs,l)=>rs.filter(r=>(r.lang==='en'?'en':'ko')===l);
@@ -360,17 +370,19 @@ function renderMode(){
   document.querySelectorAll('#modeseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===mode));
   $('#scan').textContent=mode==='listen'?'바코드 찍기 (집중듣기)':'바코드 찍기';
   $('#scan').style.background=$('#scan').style.borderColor=mode==='listen'?'var(--li)':'';
-  $('#rcard').hidden=mode==='listen';$('#lcard').hidden=mode!=='listen';
+  $('#bookin').hidden=mode==='watch';$('#wadd').hidden=mode!=='watch';
+  $('#rcard').hidden=mode!=='read';$('#lcard').hidden=mode==='read';
+  const K=KIND[LK()];$('#lcardt').textContent=K.name;$('#lbookst').textContent=mode==='watch'?'본 영상':'들은 책';
 }
 function renderAdd(){
   renderMode();renderBakWarn();
   const d=new Date(),ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
   $('#monthname').textContent=`${d.getFullYear()}년 ${d.getMonth()+1}월`;
-  const mm=mine().filter(r=>r.date.startsWith(ym)),ko=sumBy(ofLang(mm,'ko')),en=sumBy(ofLang(mm,'en')),li=sumL(mineL().filter(r=>r.date.startsWith(ym)));
-  $('#quick').innerHTML=`<div class="fig"><b>${num(ko.pages)}</b><span>한글책 쪽 · ${num(ko.n)}권${ko.min?' · '+fmtMin(ko.min):''}</span></div><div class="fig"><b>${num(en.pages)}</b><span>영어책 쪽 · ${num(en.n)}권${en.min?' · '+fmtMin(en.min):''}</span></div><div class="fig"><b class="t">${fmtMin(li.min)}</b><span>집중듣기 · ${num(li.n)}회</span></div>`;
+  const mm=mine().filter(r=>r.date.startsWith(ym)),ko=sumBy(ofLang(mm,'ko')),en=sumBy(ofLang(mm,'en')),li=sumL(mineL().filter(r=>r.date.startsWith(ym))),wa=sumL(mineK('watch').filter(r=>r.date.startsWith(ym)));
+  $('#quick').innerHTML=`<div class="fig"><b>${num(ko.pages)}</b><span>한글책 쪽 · ${num(ko.n)}권${ko.min?' · '+fmtMin(ko.min):''}</span></div><div class="fig"><b>${num(en.pages)}</b><span>영어책 쪽 · ${num(en.n)}권${en.min?' · '+fmtMin(en.min):''}</span></div><div class="fig"><b class="t">${fmtMin(li.min)}</b><span>집중듣기 · ${num(li.n)}회</span></div><div class="fig"><b class="t">${fmtMin(wa.min)}</b><span>흘려듣기 · ${num(wa.n)}회</span></div>`;
   const rs=mine(),rec=[...rs].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)).slice(0,6);
   $('#recent').innerHTML=rec.length?rec.map(bookRow).join(''):'<p class="mute">아직 기록이 없어요. 바코드를 찍거나, 설정에서 이전 앱 기록을 불러오세요.</p>';
-  if(!$('#dday').value){const ds=[...rs.map(r=>r.date),...mineL().map(r=>r.date)].sort();const last=ds[ds.length-1];$('#dday').value=last&&last<today()&&!ds.includes(today())?last:today()}
+  if(!$('#dday').value){const ds=[...rs.map(r=>r.date),...S.listens.filter(r=>r.child===S.child).map(r=>r.date)].sort();const last=ds[ds.length-1];$('#dday').value=last&&last<today()&&!ds.includes(today())?last:today()}
   renderListen();
   dayText();
 }
@@ -379,41 +391,47 @@ function renderAdd(){
 let lN=30;
 function lbookList(){
   const m=new Map();
-  for(const x of [...mineL()].sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0))){const k=bk(x);const b=m.get(k)||{k,n:0,min:0};b.n+=ltm(x)+(+x.prior||0);b.min+=(+x.minutes||0)+(+x.priorMin||0);Object.assign(b,{title:x.title,cover:x.cover||b.cover,lang:x.lang,isbn:x.isbn,author:x.author,publisher:x.publisher,last:x.date});m.set(k,b)}
+  for(const x of [...mineK(LK())].sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0))){const k=bk(x);const b=m.get(k)||{k,n:0,min:0};b.n+=ltm(x)+(+x.prior||0);b.min+=(+x.minutes||0)+(+x.priorMin||0);Object.assign(b,{title:x.title,cover:x.cover||b.cover,lang:x.lang,isbn:x.isbn,author:x.author,publisher:x.publisher,level:x.level||b.level,series:x.series||b.series,category:x.category||b.category,last:x.date});m.set(k,b)}
   return [...m.values()].sort((a,b)=>b.last.localeCompare(a.last));
 }
 function renderListen(){
-  const td=mineL().filter(x=>x.date===today()).sort((a,b)=>(a.ts||0)-(b.ts||0)),t=sumL(td);
+  const k=LK(),td=mineK(k).filter(x=>x.date===today()).sort((a,b)=>(a.ts||0)-(b.ts||0)),t=sumL(td);
   $('#ltoday').textContent=td.length?`오늘 ${fmtMin(t.min)} · ${t.n}회`:'오늘 기록 없음';
-  $('#lsess').innerHTML=td.map(x=>`<div class="book lsess" data-lid="${esc(x.id)}">${cover(x)}<div><div class="t">${esc(x.title)}</div><div class="s">오늘 ${esc(LANGNAME[x.lang]||'')}</div></div><div class="p">${fmtMin(x.minutes)}${ltm(x)>1?` <span class="tag">${ltm(x)}회</span>`:''}</div></div>`).join('');
+  $('#lsess').innerHTML=td.map(x=>`<div class="book lsess" data-lid="${esc(x.id)}">${cover(x)}<div><div class="t">${x.level?`<span class="tag">${esc(x.level)}</span>`:''}${esc(x.title)}</div><div class="s">오늘${k==='listen'?' '+esc(LANGNAME[x.lang]||''):''}</div></div><div class="p">${fmtMin(x.minutes)}${ltm(x)>1?` <span class="tag">${ltm(x)}회</span>`:''}</div></div>`).join('');
   const q=$('#lq').value.trim().toLowerCase(),all=lbookList().filter(b=>!q||String(b.title).toLowerCase().includes(q));
-  $('#lbooks').innerHTML=all.slice(0,lN).map(b=>`<div class="book lbook" data-lk="${esc(b.k)}">${cover(b)}<div><div class="t">${esc(b.title)}</div><div class="s">총 ${fmtMin(b.min)} · 마지막 ${esc(b.last)}</div></div><div class="p"><b>${num(b.n)}회</b></div></div>`).join('')||'<p class="mute">아직 집중듣기 기록이 없어요. 위에서 바코드를 찍어 시작하세요.</p>';
+  $('#lbooks').innerHTML=all.slice(0,lN).map(b=>`<div class="book lbook" data-lk="${esc(b.k)}">${cover(b)}<div><div class="t">${b.level?`<span class="tag">${esc(b.level)}</span>`:''}${esc(b.title)}</div><div class="s">총 ${fmtMin(b.min)} · 마지막 ${esc(b.last)}</div></div><div class="p"><b>${num(b.n)}회</b></div></div>`).join('')||(k==='watch'?'<p class="mute">아직 흘려듣기 기록이 없어요. 위의 "흘려듣기 기록하기"를 눌러 시작하세요.</p>':'<p class="mute">아직 집중듣기 기록이 없어요. 위에서 바코드를 찍어 시작하세요.</p>');
   $('#lmore').hidden=all.length<=lN;
 }
 let lEditing=null,lBase={},lLang='en';
 function setLLang(v){lLang=v;document.querySelectorAll('#llangseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 function openListen(r){
-  lEditing=r.id?r:null;lBase={isbn:r.isbn||'',cover:r.cover||'',author:r.author||'',publisher:r.publisher||''};
-  $('#ltitle').textContent=r.id?'집중듣기 고치기':'집중듣기 기록';
+  const k=r.id?kindOf(r):LK(),K=KIND[k];
+  lEditing=r.id?r:null;lBase={kind:k==='watch'?'watch':undefined,isbn:r.isbn||'',cover:r.cover||'',author:r.author||'',publisher:r.publisher||'',series:r.series||'',category:r.category||''};
+  if(!lBase.kind)delete lBase.kind;
+  $('#ltitle').textContent=`${K.name} ${r.id?'고치기':'기록'}`;
+  $('#lminlab').textContent=k==='watch'?'본 시간 (분)':'집중듣기 시간 (분)';
+  $('#lchips').innerHTML=K.chips.map(m=>`<button type="button" data-m="${m}">${m>=60&&m%60===0?m/60+'시간':m>60?Math.floor(m/60)+'시간 '+m%60+'분':m+'분'}</button>`).join('');
+  $('#llangseg').style.display=k==='watch'?'none':'';
   setLLang(r.lang||(r.title&&hasHangul(r.title)?'ko':'en'));
-  $('#lt').value=r.title||'';$('#ld').value=r.date||today();
+  $('#lt').value=r.title||'';$('#ld').value=r.date||today();$('#llevel').value=r.level||'';
   const img=$('#lcov');img.hidden=!lBase.cover;if(lBase.cover)img.src=lBase.cover;
   $('#lcands').hidden=true;$('#lcands').innerHTML='';
-  const prev=(r.title||r.isbn)?mineL().filter(x=>bk(x)===bk(r)&&x.id!==r.id).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)):[];
+  const prev=(r.title||r.isbn)?mineK(k).filter(x=>bk(x)===bk(r)&&x.id!==r.id).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)):[];
   $('#lmin').value=r.id?r.minutes:(prev.length?prev[prev.length-1].minutes:'');$('#lmemo').value=r.id?(r.memo||''):'';
   const pc=cntP(prev);
-  $('#linfo').textContent=r.id?`이 책 집중듣기 총 ${pc+ltm(r)+(+r.prior||0)}회`+(+r.prior?` (이전 앱 ${r.prior}회 포함)`:''):prev.length?`이번이 ${pc+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?'처음 듣는 책이에요':'');
+  $('#linfo').textContent=r.id?`이 ${K.thing} ${K.name} 총 ${pc+ltm(r)+(+r.prior||0)}회`+(+r.prior?` (이전 앱 ${r.prior}회 포함)`:''):prev.length?`이번이 ${pc+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?(k==='watch'?'처음 보는 영상이에요':'처음 듣는 책이에요'):'');
   $('#lhist').innerHTML=prev.length?prev.slice(-10).reverse().map(x=>`<div><span>${esc(x.date)} · ${fmtMin(x.minutes)}${ltm(x)>1?` · ${ltm(x)}회`:''}</span><button type="button" data-hdel="${esc(x.id)}">지우기</button></div>`).join(''):'';
   $('#ldel').hidden=!r.id;
   if(!$('#ldlg').open)$('#ldlg').showModal();
+  if(!lBase.cover&&r.title)findCover('l',true);/* 표지가 없으면 바로 찾아 둠 */
 }
 async function submitListen(){
-  const o={title:$('#lt').value.trim(),date:$('#ld').value,minutes:Math.max(0,+$('#lmin').value||0),memo:$('#lmemo').value.trim(),lang:lLang,...lBase};
+  const o={title:$('#lt').value.trim(),date:$('#ld').value,minutes:Math.max(0,+$('#lmin').value||0),memo:$('#lmemo').value.trim(),level:$('#llevel').value.trim(),lang:lLang,...lBase};
   if(!o.title||!o.date||!o.minutes){toast('제목, 날짜, 시간을 넣어 주세요.');return}
   if(lEditing)Object.assign(lEditing,o);else S.listens.push({id:uid(),child:S.child,ts:Date.now(),...o});
   await save();$('#ldlg').close();
-  const n=cntP(mineL().filter(x=>bk(x)===bk(o)));
-  toast(lEditing?'고쳤어요.':`기록했어요. ${fmtMin(o.minutes)} · 이 책 ${n}회째`);render();
+  const k=kindOf(o),n=cntP(mineK(k).filter(x=>bk(x)===bk(o)));
+  toast(lEditing?'고쳤어요.':`기록했어요. ${fmtMin(o.minutes)} · 이 ${KIND[k].thing} ${n}회째`);render();
 }
 async function onIsbnListen(isbn){
   const known=[...S.listens,...S.records].filter(x=>x.isbn===isbn&&x.title).pop();
@@ -445,12 +463,12 @@ function dayModel(day){
   for(const lg of ['ko','en']){const g=ofLang(rs,lg);if(!g.length)continue;const s=sumBy(g),ing=g.length-s.n;
     secs.push({name:LANGNAME[lg],color:COL[lg],sum:`${num(s.n)}권 ${num(s.pages)}쪽`+(s.min?` · ${fmtMin(s.min)}`:'')+(ing?` (읽는 중 ${ing}권)`:''),
       groups:[g.filter(r=>tm(r)>0),g.filter(r=>tm(r)===0)].filter(x=>x.length).map(x=>({covers:o('ocv')?x.filter(r=>r.cover).map(r=>({src:r.cover,title:r.title})):[],lines:x.flatMap(r=>withNote(lineOf(r),r))}))})}
-  if(ls.length){const all=mineL(),t=sumL(ls),seen=new Set(),cov=[];
+  for(const kd of ['listen','watch']){const all=mineK(kd),ls=all.filter(x=>x.date===day).sort((a,b)=>(a.ts||0)-(b.ts||0));if(!ls.length)continue;const t=sumL(ls),seen=new Set(),cov=[];
     for(const x of ls){if(o('ocv')&&x.cover&&!seen.has(bk(x))){seen.add(bk(x));cov.push({src:x.cover,title:x.title})}}
-    secs.push({name:'집중듣기',color:COL.listen,sum:`${fmtMin(t.min)} · ${t.n}회`,groups:[{covers:cov,lines:ls.flatMap(x=>{const nth=cntP(all.filter(z=>bk(z)===bk(x)&&(z.date<x.date||(z.date===x.date&&(z.ts||0)<=(x.ts||0))))),t=ltm(x);
+    secs.push({name:KIND[kd].name,color:KIND[kd].col,sum:`${fmtMin(t.min)} · ${t.n}회`,groups:[{covers:cov,lines:ls.flatMap(x=>{const nth=cntP(all.filter(z=>bk(z)===bk(x)&&(z.date<x.date||(z.date===x.date&&(z.ts||0)<=(x.ts||0))))),t=ltm(x);
       return withNote([{t:(x.level?'['+x.level+'] ':'')+x.title,c:'#222'},{t:t>1?` ${fmtMin(x.minutes)} · ${t}회 (${nth}회째까지)`:` ${fmtMin(x.minutes)} (${nth}회째)`,c:'#888'}],x)})}]})}
   const cum=[];
-  if(o('osum')&&secs.length){const ym=day.slice(0,7),yy=String(y),rr=mine(),ll=mineL(),f=(p)=>{const a=rr.filter(r=>p(r.date)),b=ll.filter(r=>p(r.date));const pl=l=>{const s=sumBy(ofLang(a,l));return `${LANGNAME[l]} ${num(s.pages)}쪽${s.min?'('+fmtMin(s.min)+')':''}`};return `${pl('ko')} · ${pl('en')} · 집중듣기 ${fmtMin(sumL(b).min)}`};
+  if(o('osum')&&secs.length){const ym=day.slice(0,7),yy=String(y),rr=mine(),ll=mineL(),ww=mineK('watch'),f=(p)=>{const a=rr.filter(r=>p(r.date)),b=ll.filter(r=>p(r.date)),w=ww.filter(r=>p(r.date));const pl=l=>{const s=sumBy(ofLang(a,l));return `${LANGNAME[l]} ${num(s.pages)}쪽${s.min?'('+fmtMin(s.min)+')':''}`};return `${pl('ko')} · ${pl('en')} · 집중듣기 ${fmtMin(sumL(b).min)}`+(ww.length?` · 흘려듣기 ${fmtMin(sumL(w).min)}`:'')};
     cum.push(`${m}월 누적: `+f(x=>x.startsWith(ym)&&x<=day),`${y}년 누적: `+f(x=>x.startsWith(yy)&&x<=day))}
   const note=o('onote')?String(S.notes[noteKey(day)]||'').split('\n').map(s=>s.trim()).filter(Boolean):[];
   return {title:`${y}년 ${m}월 ${d}일 (${wd}) ${S.child} 독서 기록`,secs,cum,note};
@@ -548,6 +566,24 @@ async function nl(params){
   const d=await r.json();if(d.RESULT==='ERROR')throw new Error(d.ERR_MESSAGE||'오류');
   return(d.docs||[]).map(x=>({title:x.TITLE,author:cleanAuthor(x.AUTHOR),publisher:x.PUBLISHER,pages:(String(x.PAGE||'').match(/\d+/)||[''])[0],cover:https(x.TITLE_URL),isbn:x.EA_ISBN,series:x.SERIES_TITLE}));
 }
+/* 영상 포스터: 카카오 이미지 검색(같은 카카오 키). "Bluey TV 시리즈 (호주) (블루이 시리즈)" → "블루이 포스터", "Bluey TV poster" */
+function videoQueries(t){
+  t=String(t||'');const ko=(t.match(/\(([^()]*[가-힣][^()]*)/g)||[]).map(s=>s.slice(1)).pop()||'';
+  const k=ko.replace(/[(=].*$/,'').replace(/시리즈|종합/g,'').trim(),e=t.replace(/\(.*$/,'').replace(/시리즈/g,'').trim();
+  return [k&&k+' 포스터',e&&e+' poster'].filter(Boolean);
+}
+async function searchVideos(q){
+  if(!S.kakaoKey)return[];const out=[],seen=new Set();
+  for(const qq of videoQueries(q)){
+    try{const r=await fetch(`https://dapi.kakao.com/v2/search/image?query=${encodeURIComponent(qq)}&size=8`,{headers:{Authorization:'KakaoAK '+S.kakaoKey}});
+      const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||('오류 '+r.status));
+      for(const x of d.documents||[]){const u=https(x.thumbnail_url);if(u&&!seen.has(u)){seen.add(u);out.push({title:x.display_sitename||qq,cover:u})}}}
+    catch(e){keyErr('카카오',e);break}
+  }
+  return out;
+}
+/* 사진 → 가로 320px JPEG로 줄여서 기기 안에 저장 */
+function photoToCover(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const w=Math.min(320,i.naturalWidth),h=Math.round(i.naturalHeight*w/i.naturalWidth),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.8))};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('사진을 열 수 없어요'))};i.src=u})}
 async function searchBooks(q){
   q=String(q).replace(/\s+/g,' ').trim();let out=[];
   const [a,b]=await Promise.allSettled([kakao(q,'title'),nl('title='+encodeURIComponent(q))]);
@@ -569,13 +605,13 @@ async function copyDay(){
 }
 
 /* ---------- 통계 ---------- */
-function years(){const s=new Set([...mine(),...mineL()].map(r=>r.date.slice(0,4)));s.add(String(new Date().getFullYear()));return [...s].sort().reverse()}
+function years(){const s=new Set([...mine(),...mineK('listen'),...mineK('watch')].map(r=>r.date.slice(0,4)));s.add(String(new Date().getFullYear()));return [...s].sort().reverse()}
 let statYear=String(new Date().getFullYear()),statKind='ko';try{statKind=localStorage.getItem('statKind')||'ko'}catch(e){}
 function renderStats(){
   const ys=years();if(!ys.includes(statYear))statYear=ys[0];
   document.querySelectorAll('#statseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===statKind));
   $('#year').innerHTML=ys.map(y=>`<option${y===statYear?' selected':''}>${y}</option>`).join('');
-  const L=statKind==='listen',src=L?mineL():ofLang(mine(),statKind),f=L?sumL:sumBy,val=s=>L?s.min:s.pages,show=v=>L?fmtMin(v):num(v),unit=L?'':'쪽';
+  const L=statKind==='listen'||statKind==='watch',K=L?KIND[statKind]:null,src=L?mineK(statKind):ofLang(mine(),statKind),f=L?sumL:sumBy,val=s=>L?s.min:s.pages,show=v=>L?fmtMin(v):num(v),unit=L?'':'쪽';
   const rs=src.filter(r=>r.date.startsWith(statYear)),t=f(rs);
   const months=Array.from({length:12},(_,i)=>f(rs.filter(r=>+r.date.slice(5,7)===i+1)));
   const active=months.filter(m=>m.n).length||1;
@@ -586,21 +622,21 @@ function renderStats(){
   const timeDays=rs=>new Set(rs.filter(r=>+r.minutes).map(r=>r.date)).size;
   const perDay=(min,d)=>{if(!d||!min)return '-';const a=min/d;return a<1?`${Math.max(1,Math.round(a*60))}초`:fmtMin(a)};
   const dY=daysY(Y),tdays=timeDays(rs);
-  $('#yt').textContent=`${statYear}년 ${L?'집중듣기':LANGNAME[statKind]} ${show(val(t))}${unit}`;
-  $('#yfigs').innerHTML=L?`<div class="fig"><b>${num(t.n)}</b><span>회 · ${num(t.books)}권</span></div><div class="fig"><b class="t">${fmtMin(t.min/active)}</b><span>월평균 시간</span></div><div class="fig"><b class="t">${perDay(t.min,dY)}</b><span>하루 평균 시간</span></div>`
+  $('#yt').textContent=`${statYear}년 ${L?K.name:LANGNAME[statKind]} ${show(val(t))}${unit}`;
+  $('#yfigs').innerHTML=L?`<div class="fig"><b>${num(t.n)}</b><span>회 · ${num(t.books)}${statKind==='watch'?'편':'권'}</span></div><div class="fig"><b class="t">${fmtMin(t.min/active)}</b><span>월평균 시간</span></div><div class="fig"><b class="t">${perDay(t.min,dY)}</b><span>하루 평균 시간</span></div>`
     :`<div class="fig"><b>${num(t.n)}</b><span>권 · ${num(t.reads)}회 · 월평균 ${num(Math.round(val(t)/active))}쪽</span></div><div class="fig"><b class="t">${t.min?fmtMin(t.min):'-'}</b><span>읽은 시간</span></div><div class="fig"><b class="t">${perDay(t.min,dY)}</b><span>하루 평균 시간</span></div>`;
   $('#ynote').textContent=t.min?`하루 평균은 ${statYear}년의 지난 ${num(dY)}일(안 읽은 날 포함)로 나눈 값이에요. 시간을 기록한 ${num(tdays)}일만 보면 하루 ${perDay(t.min,tdays)}이에요.`:(L?'':'기록할 때 "읽은 시간"을 넣으면 하루 평균 시간이 계산돼요.');
-  const max=Math.max(1,...months.map(val)),cls=L?'li':statKind;
+  const max=Math.max(1,...months.map(val)),cls=L?K.css:statKind;
   $('#shelf').innerHTML=months.map(m=>`<div class="col" title="${show(val(m))}${unit}"><span class="v" style="bottom:calc(${val(m)/max*100}% + 2px)">${val(m)?(L?Math.round(val(m)/60*10)/10+'h':num(val(m))):''}</span><div class="seg ${cls}" style="height:${val(m)/max*100}%"></div></div>`).join('');
   document.querySelector('.mlab').innerHTML=months.map((_,i)=>`<span>${i+1}월</span>`).join('');
-  const hd=(L?'<th>횟수</th><th>책 수</th><th>시간</th>':'<th>권수</th><th>읽은 횟수</th><th>쪽수</th><th>시간</th>')+'<th>하루 평균</th>',row=(lab,s,d)=>(L?`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.books)}</td><td><b>${fmtMin(s.min)}</b></td>`:`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.reads)}</td><td><b>${num(s.pages)}</b></td><td>${s.min?fmtMin(s.min):'-'}</td>`)+`<td>${perDay(s.min,d)}</td>`;
+  const hd=(L?`<th>횟수</th><th>${statKind==='watch'?'영상 수':'책 수'}</th><th>시간</th>`:'<th>권수</th><th>읽은 횟수</th><th>쪽수</th><th>시간</th>')+'<th>하루 평균</th>',row=(lab,s,d)=>(L?`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.books)}</td><td><b>${fmtMin(s.min)}</b></td>`:`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.reads)}</td><td><b>${num(s.pages)}</b></td><td>${s.min?fmtMin(s.min):'-'}</td>`)+`<td>${perDay(s.min,d)}</td>`;
   $('#mtable').innerHTML=`<tr><th>월</th>${hd}</tr>`+months.map((m,i)=>`<tr>${row(i+1+'월',m,daysM(Y,i+1))}</tr>`).join('')+`<tr>${row('<b>합계</b>',t,dY)}</tr>`;
   const first=src.reduce((a,r)=>r.date<a?r.date:a,td),dAll=Math.max(1,Math.round((new Date(td)-new Date(first))/864e5)+1);
-  const pr=L?src.filter(r=>+r.prior>0):[],pS={n:pr.reduce((a,r)=>a+(+r.prior),0),books:pr.length,min:pr.reduce((a,r)=>a+(+r.priorMin||0),0)};
+  const pr=L?src.filter(r=>+r.prior>0):[],pS={n:pr.reduce((a,r)=>a+(+r.prior),0),books:new Set(pr.map(r=>bk(r))).size,min:pr.reduce((a,r)=>a+(+r.priorMin||0),0)};
   const all=f(src),allS=L?{n:all.n+pS.n,books:all.books,min:all.min+pS.min}:all;
   $('#ytable').innerHTML=`<tr><th>연도</th>${hd}</tr>`+ys.map(y=>`<tr>${row(y,f(src.filter(r=>r.date.startsWith(y))),daysY(+y))}</tr>`).join('')
     +(pS.n?`<tr>${row('이전 앱<br><small>날짜 모름</small>',pS,0)}</tr>`:'')+`<tr>${row('<b>전체</b>',allS,dAll)}</tr>`;
-  if(L&&pS.n)$('#ynote').textContent=($('#ynote').textContent?$('#ynote').textContent+' ':'')+`이전 앱에서 불러온 책은 마지막으로 들은 날짜에 1회만 들어가요. 그 전에 들은 ${num(pS.n)}회는 날짜를 몰라서 연도별 표의 "이전 앱"과 "전체"에만 들어가요.`;
+  if(L&&pS.n)$('#ynote').textContent=($('#ynote').textContent?$('#ynote').textContent+' ':'')+`이전 앱에서 불러온 ${K.thing}은 마지막으로 ${statKind==='watch'?'본':'들은'} 날짜에 1회만 들어가요. 그 전에 ${statKind==='watch'?'본':'들은'} ${num(pS.n)}회는 날짜를 몰라서 연도별 표의 "이전 앱"과 "전체"에만 들어가요.`;
 }
 
 /* ---------- 목록 ---------- */
@@ -618,7 +654,7 @@ function renderList(){
 
 /* ---------- 설정 ---------- */
 function renderSet(){
-  $('#kidlist').innerHTML=S.children.map(c=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(c)} <span class="mute">${num(S.records.filter(r=>r.child===c).length)}권 · 집중듣기 ${num(cntP(S.listens.filter(r=>r.child===c)))}회</span></span><span class="row"><button class="btn ghost" data-ren="${esc(c)}">이름 바꾸기</button>${S.children.length>1?`<button class="btn ghost" data-delkid="${esc(c)}" style="color:var(--acc)">삭제</button>`:''}</span></div>`).join('');
+  $('#kidlist').innerHTML=S.children.map(c=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(c)} <span class="mute">${num(S.records.filter(r=>r.child===c).length)}권 · 집중듣기 ${num(cntP(S.listens.filter(r=>r.child===c&&kindOf(r)==='listen')))}회 · 흘려듣기 ${num(cntP(S.listens.filter(r=>r.child===c&&kindOf(r)==='watch')))}회</span></span><span class="row"><button class="btn ghost" data-ren="${esc(c)}">이름 바꾸기</button>${S.children.length>1?`<button class="btn ghost" data-delkid="${esc(c)}" style="color:var(--acc)">삭제</button>`:''}</span></div>`).join('');
   $('#nlkey').value=S.nlKey||'';$('#kakey').value=S.kakaoKey||'';
   document.querySelectorAll('#cmode button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.countMode));
   $('#lastbak').textContent=S.lastBackup?`마지막 백업: ${S.lastBackup}`:'아직 백업한 적이 없어요.';
@@ -745,18 +781,22 @@ function xlDate(v){v=String(v).trim();if(/^\d{4}[-./]\d{1,2}[-./]\d{1,2}/.test(v
 /* 집중듣기 목록: 한 줄 = 책 한 권. 횟수 = 그 책을 지금까지 들은 총 횟수, 날짜 = 마지막으로 들은 날, 집듣시간 = 한 번 듣는 시간.
    마지막 날짜에 1회를 기록하고, 나머지(횟수-1)는 날짜를 모르는 이전 횟수(prior)로 보관 → 책별 누적 횟수에는 들어가고 날짜별 통계에는 따로 표시 */
 const toMin=v=>{v=String(v||'');const h=+(v.match(/(\d+)\s*시간/)||[0,0])[1],m=+(v.match(/(\d+)\s*분/)||[0,0])[1];if(h||m)return h*60+m;const n=+v.replace(/[^\d.]/g,'');return isNaN(n)?0:Math.round(n)};
-async function importListens(rows,hi,c,ct,msg){
-  const keys=new Set(mineL().map(r=>`${r.date}|${r.title}|${r.oldNo||''}`));let add=0,skip=0,bad=0,sess=0;const now=Date.now();
+async function importListens(rows,hi,c,ct,msg,kind){
+  const W=kind==='watch',K=KIND[W?'watch':'listen'];
+  const keys=new Set(mineK(W?'watch':'listen').map(r=>`${r.date}|${r.title}|${r.oldNo||''}`));let add=0,skip=0,bad=0,sess=0;const now=Date.now();
   rows.slice(hi+1).forEach((r,i)=>{
     let t=String(r[c.title]||'').trim();const date=xlDate(r[c.dt]);if(!t||!date){bad++;return}
-    let level='';const m=t.match(/^\[([^\]]+)\]\s*(.*)$/);if(m){level=m[1];t=m[2].trim()}
+    let level='',vcat='';const m=t.match(/^\[([^\]]+)\]\s*(.*)$/);if(m){level=m[1];t=m[2].trim();
+      /* 흘려듣기: "[JD3 - 시리즈애니] 제목" → 레벨 JD3, 분류 시리즈애니 */
+      const lv=level.match(/^(.*?)\s+-\s+(.*)$/);if(lv){level=lv[1].trim();vcat=lv[2].trim()}}
     const oldNo=c.no>=0?String(r[c.no]):'',k=`${date}|${t}|${oldNo}`;if(keys.has(k)){skip++;return}keys.add(k);
     const times=c.cnt>=0&&String(r[c.cnt]).trim()!==''&&+r[c.cnt]>0?Math.round(+r[c.cnt]):1,each=ct>=0?toMin(r[ct]):0;
-    S.listens.push({id:uid(),child:S.child,ts:now-i,title:t,level,lang:hasHangul(t)?'ko':'en',minutes:each,prior:times-1,priorMin:each*(times-1),category:c.cat>=0?String(r[c.cat]).trim():'',owned:c.own>=0&&/o|y|있/i.test(r[c.own]),series:c.ser>=0?String(r[c.ser]).trim():'',author:c.au>=0?String(r[c.au]).trim():'',publisher:c.pub>=0?String(r[c.pub]).trim():'',pages:+String(r[c.pg]||'').replace(/[^\d]/g,'')||0,rating:c.rt>=0?String(r[c.rt]).trim():'',date,cover:'',isbn:'',memo:'',oldNo});add++;sess+=times;
+    S.listens.push({id:uid(),child:S.child,ts:now-i,title:t,level,lang:hasHangul(t.replace(/\(.*$/,'').replace(/시리즈|종합/g,''))?'ko':'en',...(W?{kind:'watch',grade:c.gr>=0?String(r[c.gr]).trim():''}:{}),minutes:each,prior:times-1,priorMin:each*(times-1),category:vcat||(c.cat>=0?String(r[c.cat]).trim():''),owned:c.own>=0&&/o|y|있/i.test(r[c.own]),series:c.ser>=0?String(r[c.ser]).trim():'',author:c.au>=0?String(r[c.au]).trim():'',publisher:c.pub>=0?String(r[c.pub]).trim():'',pages:+String(r[c.pg]||'').replace(/[^\d]/g,'')||0,rating:c.rt>=0?String(r[c.rt]).trim():'',date,cover:'',isbn:'',memo:'',oldNo});add++;sess+=times;
   });
   await save();
-  msg.textContent=(add?`${S.child}: 집중듣기 책 ${num(add)}권(총 ${num(sess)}회)을 불러왔어요. 마지막으로 들은 날짜에 1회씩 들어가고, 그 전 횟수는 책별 누적 횟수와 통계의 "이전 앱(날짜 모름)"에 들어가요.`:`${S.child}: 새로 불러온 집중듣기 기록이 없어요.`)+(skip?` 이미 있던 ${num(skip)}줄은 건너뛰었어요.`:'')+(bad?` 날짜나 제목이 없는 ${num(bad)}줄은 제외했어요.`:'');
-  toast(`집중듣기 책 ${num(add)}권을 불러왔어요.`);renderKids();renderSet();
+  const unit=W?'편':'권',saw=W?'본':'들은';
+  msg.textContent=(add?`${S.child}: ${K.name} ${K.thing} ${num(add)}${unit}(총 ${num(sess)}회)을 불러왔어요. 마지막으로 ${saw} 날짜에 1회씩 들어가고, 그 전 횟수는 ${K.thing}별 누적 횟수와 통계의 "이전 앱(날짜 모름)"에 들어가요.`:`${S.child}: 새로 불러온 ${K.name} 기록이 없어요.`)+(skip?` 이미 있던 ${num(skip)}줄은 건너뛰었어요.`:'')+(bad?` 날짜나 제목이 없는 ${num(bad)}줄은 제외했어요.`:'');
+  toast(`${K.name} ${K.thing} ${num(add)}${unit}을 불러왔어요.`);renderKids();renderSet();
 }
 async function importFile(file){
   const msg=$('#impmsg');msg.textContent='파일을 읽는 중…';
@@ -764,10 +804,15 @@ async function importFile(file){
   try{
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
     const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});
-    const hi=rows.findIndex(r=>r.some(c=>String(c).includes('제목')));if(hi<0)throw new Error('"책제목" 열을 찾지 못했어요.');
+    const hi=rows.findIndex(r=>r.some(c=>String(c).includes('제목')));if(hi<0)throw new Error('"제목" 열을 찾지 못했어요.');
     const h=rows[hi].map(c=>String(c).trim()),col=(...ns)=>h.findIndex(x=>ns.some(n=>x.includes(n)));
-    const c={no:col('번호'),cat:col('영역'),title:col('제목'),own:col('책장'),ser:col('시리즈'),au:col('작가','지은이','저자'),pub:col('출판사'),pg:col('쪽수','페이지'),dt:col('날짜'),cnt:col('횟수'),rt:col('평가')};
-    if(col('집듣','듣기')>=0){await importListens(rows,hi,c,col('집듣시간','듣기시간','시간'),msg);return}
+    const c={no:col('번호'),cat:col('영역'),title:col('제목'),own:col('책장'),ser:col('시리즈'),au:col('작가','지은이','저자'),pub:col('출판사'),pg:col('쪽수','페이지'),dt:col('날짜'),cnt:col('횟수'),rt:col('평가','평점'),gr:col('등급')};
+    const sel=$('#implang').value,isWatch=col('흘듣')>=0,isListen=!isWatch&&col('집듣')>=0;
+    const fk=isWatch?'watch':isListen?'listen':'',want=sel==='watch'||sel==='listen'?sel:'';
+    if(fk||want){const kd=fk||want;
+      if(!fk&&!confirm(`이 파일은 읽은책 목록처럼 보여요. 그래도 ${KIND[kd].name}로 불러올까요?`)){msg.textContent='취소했어요.';return}
+      if(fk&&want&&fk!==want&&!confirm(`이 파일은 ${KIND[fk].name} 목록이에요. ${KIND[fk].name}로 불러올까요?`)){msg.textContent='취소했어요.';return}
+      await importListens(rows,hi,c,col('흘듣시간','집듣시간','듣기시간','시간'),msg,kd);if(fk&&fk!==want)msg.textContent+=` (${KIND[fk].name} 목록 파일이라 ${KIND[fk].name}로 불러왔어요.)`;return}
     const mode=$('#implang').value,keys=new Set(mine().map(r=>`${r.date}|${r.title}|${r.pages}`));
     let add=0,skip=0,bad=0;const now=Date.now();
     rows.slice(hi+1).forEach((r,i)=>{
@@ -821,7 +866,7 @@ async function restore(file){
 }
 function exportCsv(){const h=['아이','구분','레벨','제목','시리즈','지은이','출판사','쪽수','횟수','읽은날짜','평가','영역','우리집책장','ISBN','메모','시간(분)'];const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
   const rows=[...S.records].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.child,r.lang==='en'?'영어책':'한글책',r.level,r.title,r.series,r.author,r.publisher,r.pages,tm(r),r.date,r.rating,r.category,r.owned?'O':'',r.isbn,r.memo,r.minutes||''].map(q).join(','));
-  const lrows=[...S.listens].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.child,'집중듣기('+(LANGNAME[r.lang]||'')+')',r.level,r.title,r.series,r.author,r.publisher,r.pages||'',ltm(r),r.date,r.rating,r.category,r.owned?'O':'',r.isbn,r.memo,r.minutes].map(q).join(','));
+  const lrows=[...S.listens].sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.child,KIND[kindOf(r)].name+'('+(LANGNAME[r.lang]||'')+')',r.level,r.title,r.series,r.author,r.publisher,r.pages||'',ltm(r),r.date,r.rating,r.category,r.owned?'O':'',r.isbn,r.memo,r.minutes].map(q).join(','));
   download(`독서기록_${today()}.csv`,'﻿'+[h.join(','),...rows,...lrows].join('\r\n'),'text/csv')}
 
 /* ---------- 이벤트 ---------- */
@@ -829,7 +874,8 @@ $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)
 $('#kids').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;S.child=b.dataset.k;await save();render()};
 $('#scan').onclick=startScan;$('#scanstop').onclick=stopScan;$('#zoombtn').onclick=toggleZoom;
 $('#photo').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)scanPhoto(f)};
-$('#manual').onclick=()=>mode==='listen'?openListen({}):openForm({});
+$('#manual').onclick=()=>mode!=='read'?openListen({}):openForm({});
+$('#wadd').onclick=()=>openListen({});
 $('#modeseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.v;try{localStorage.setItem('mode',mode)}catch(x){}renderAdd()};
 $('#llangseg').onclick=e=>{const b=e.target.closest('button');if(b)setLLang(b.dataset.v)};
 $('#lchips').onclick=e=>{const b=e.target.closest('[data-m]');if(b)$('#lmin').value=b.dataset.m};
@@ -839,7 +885,7 @@ $('#ldel').onclick=async()=>{if(!lEditing||!confirm(`"${lEditing.title}" ${lEdit
 $('#lhist').onclick=async e=>{const b=e.target.closest('[data-hdel]');if(!b)return;const x=S.listens.find(z=>z.id===b.dataset.hdel);if(!x||!confirm(`${x.date} ${fmtMin(x.minutes)} 기록을 지울까요?`))return;S.listens=S.listens.filter(z=>z!==x);await save();
   const cur={id:lEditing&&lEditing.id,title:$('#lt').value,date:$('#ld').value,minutes:$('#lmin').value,lang:lLang,...lBase};openListen(lEditing||cur);if(!lEditing){$('#ld').value=cur.date;$('#lmin').value=cur.minutes}render()};
 $('#lsess').onclick=e=>{const b=e.target.closest('[data-lid]');if(!b)return;e.stopPropagation();const x=S.listens.find(z=>z.id===b.dataset.lid);if(x)openListen(x)};
-$('#lbooks').onclick=e=>{const b=e.target.closest('[data-lk]');if(!b)return;e.stopPropagation();const x=lbookList().find(z=>z.k===b.dataset.lk);if(x)openListen({title:x.title,cover:x.cover,isbn:x.isbn,lang:x.lang,author:x.author,publisher:x.publisher})};
+$('#lbooks').onclick=e=>{const b=e.target.closest('[data-lk]');if(!b)return;e.stopPropagation();const x=lbookList().find(z=>z.k===b.dataset.lk);if(x)openListen({title:x.title,cover:x.cover,isbn:x.isbn,lang:x.lang,author:x.author,publisher:x.publisher,level:x.level,series:x.series,category:x.category})};
 let lqt;$('#lq').oninput=()=>{clearTimeout(lqt);lqt=setTimeout(()=>{lN=30;renderListen()},200)};
 $('#lmore').onclick=()=>{lN+=30;renderListen()};
 $('#statseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;statKind=b.dataset.v;try{localStorage.setItem('statKind',statKind)}catch(x){}renderStats()};
@@ -857,7 +903,9 @@ function pickCover(k,i){const C=CF[k],c=i<0?{cover:''}:C.list[i];C.set(c);const 
   $(C.box).querySelectorAll('button').forEach(x=>x.style.borderColor=+x.dataset.ci===i?'var(--acc)':'')}
 async function findCover(k,auto){const C=CF[k],q=$(C.t).value.trim();if(!q){if(!auto)toast('제목을 먼저 넣어 주세요.');return}
   const box=$(C.box),my=++C.seq;box.hidden=false;box.innerHTML='<span class="mute">표지 찾는 중…</span>';
-  const list=await searchBooks(q);if(my!==C.seq)return;C.list=list;
+  const isW=k==='l'&&lBase.kind==='watch';
+  const list=isW?await searchVideos(q):await searchBooks(q);if(my!==C.seq)return;C.list=list;
+  if(isW&&!S.kakaoKey){box.innerHTML='<span class="mute">영상 표지는 카카오 이미지 검색으로 찾아요. 설정에 카카오 키를 넣거나 "사진으로 넣기"를 써 주세요.</span>';return}
   box.innerHTML=list.length?list.map((c,i)=>`<button type="button" data-ci="${i}" title="${esc(c.title+' / '+(c.publisher||''))}"><img src="${esc(c.cover)}" alt="" referrerpolicy="no-referrer"></button>`).join('')+'<button type="button" data-ci="-1" style="padding:0 10px">표지 없음</button>':`<span class="mute">${S.kakaoKey?'찾은 표지가 없어요. 제목을 조금 바꿔서 다시 찾아보세요.':'찾은 표지가 없어요. 설정에 카카오 키를 넣으면 한글책 표지를 더 잘 찾아요.'}</span>`;
   if(list.length&&(auto||!C.get()))pickCover(k,0);
   if(list.length&&auto)toast('표지를 찾아 넣었어요. 다른 표지는 아래에서 고를 수 있어요.')}
@@ -865,6 +913,7 @@ for(const k of ['f','l']){const C=CF[k];
   $(C.t).addEventListener('change',()=>{if(!C.get()&&$(C.t).value.trim().length>=2)findCover(k,true)});
   $(C.box).onclick=e=>{const b=e.target.closest('[data-ci]');if(b)pickCover(k,+b.dataset.ci)}}
 $('#fcfind').onclick=()=>findCover('f',false);$('#lcfind').onclick=()=>findCover('l',false);
+$('#lcphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{lBase.cover=await photoToCover(f);const img=$('#lcov');img.src=lBase.cover;img.hidden=false;CF.l.seq++;$('#lcands').hidden=true;toast('사진을 표지로 넣었어요.')}catch(x){toast(x.message)}};
 $('#fcancel').onclick=()=>$('#dlg').close();
 $('#fdel').onclick=async()=>{if(!editing||!confirm(`"${editing.title}" 기록을 지울까요?`))return;S.records=S.records.filter(r=>r!==editing);await save();$('#dlg').close();toast('지웠어요.');render()};
 $('#year').onchange=e=>{statYear=e.target.value;renderStats()};
@@ -874,7 +923,7 @@ $('#more').onclick=()=>{listN+=200;renderList()};
 $('#kidform').onsubmit=async e=>{e.preventDefault();const n=$('#kidname').value.trim();if(!n||S.children.includes(n))return;S.children.push(n);S.child=n;$('#kidname').value='';await save();render()};
 $('#kidlist').onclick=async e=>{const r=e.target.closest('[data-ren]'),d=e.target.closest('[data-delkid]');
   if(r){const o=r.dataset.ren,n=(prompt('새 이름',o)||'').trim();if(!n||n===o||S.children.includes(n))return;S.children=S.children.map(c=>c===o?n:c);[...S.records,...S.listens].forEach(x=>{if(x.child===o)x.child=n});for(const k of Object.keys(S.notes))if(k.startsWith(o+'|')){S.notes[n+k.slice(o.length)]=S.notes[k];delete S.notes[k]}if(S.child===o)S.child=n;await save();render()}
-  if(d){const o=d.dataset.delkid,c=S.records.filter(x=>x.child===o).length,cl=cntP(S.listens.filter(x=>x.child===o));if(!confirm(`${o}의 기록 ${c}권${cl?`과 집중듣기 ${cl}회`:''}를 모두 지울까요? 되돌릴 수 없어요.`))return;S.records=S.records.filter(x=>x.child!==o);S.listens=S.listens.filter(x=>x.child!==o);for(const k of Object.keys(S.notes))if(k.startsWith(o+'|'))delete S.notes[k];S.children=S.children.filter(x=>x!==o);if(S.child===o)S.child=S.children[0];await save();render()}};
+  if(d){const o=d.dataset.delkid,c=S.records.filter(x=>x.child===o).length,cl=cntP(S.listens.filter(x=>x.child===o&&kindOf(x)==='listen')),cw=cntP(S.listens.filter(x=>x.child===o&&kindOf(x)==='watch'));if(!confirm(`${o}의 기록 ${c}권${cl?`, 집중듣기 ${cl}회`:''}${cw?`, 흘려듣기 ${cw}회`:''}를 모두 지울까요? 되돌릴 수 없어요.`))return;S.records=S.records.filter(x=>x.child!==o);S.listens=S.listens.filter(x=>x.child!==o);for(const k of Object.keys(S.notes))if(k.startsWith(o+'|'))delete S.notes[k];S.children=S.children.filter(x=>x!==o);if(S.child===o)S.child=S.children[0];await save();render()}};
 $('#impfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
 $('#dday').onchange=dayText;
 let dnT;$('#dnote').oninput=()=>{const day=$('#dday').value;if(!day)return;const v=$('#dnote').value;if(v.trim())S.notes[noteKey(day)]=v;else delete S.notes[noteKey(day)];clearTimeout(dnT);dnT=setTimeout(async()=>{await save();dayText()},500)};
