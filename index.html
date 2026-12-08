@@ -42,6 +42,10 @@ label>input,label>select,label>textarea{margin-top:4px}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 4px}
 .fig b{display:block;font:400 clamp(24px,6vw,40px)/1.1 "Gowun Dodum",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fig span{font-size:13px;color:var(--mute)}
+.swatches{display:flex;gap:8px}
+.swatches button{width:34px;height:34px;min-height:34px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0}
+.swatches button.on{border-color:var(--ink)}
+.fig b.t{font-size:clamp(20px,5.2vw,34px);white-space:normal;word-break:keep-all}
 .shelf{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:230px;border-bottom:3px solid var(--ink);padding-top:22px;margin-top:10px}
 .col{display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative}
 .col .v{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;color:var(--mute);white-space:nowrap}
@@ -145,7 +149,10 @@ dialog form{padding:20px}
         <label class="opt"><input type="checkbox" id="ort" checked>점수</label>
         <label class="opt"><input type="checkbox" id="oau">지은이·출판사</label>
         <label class="opt"><input type="checkbox" id="osum">누적 합계</label>
+        <label class="opt"><input type="checkbox" id="onote" checked>코멘트</label>
       </div>
+      <label style="margin-bottom:6px">오늘의 코멘트 <span class="mute">(자동 저장돼요)</span><textarea id="dnote" rows="3" placeholder="예: 오늘은 혼자서 끝까지 읽었어요!"></textarea></label>
+      <div class="row" style="gap:8px;margin:0 0 10px;align-items:center"><span class="mute" style="font-size:14px">코멘트 글자색</span><span class="swatches" id="ncol"></span></div>
       <div id="dprev" contenteditable="true" spellcheck="false"></div>
       <p class="mute" id="dstat" style="margin:6px 0 0"></p>
       <div class="row" style="margin-top:10px"><button class="btn pri" id="dimgbtn" style="flex:1">이미지로 저장</button><button class="btn" id="dcopy" style="flex:1">글 복사</button></div>
@@ -174,6 +181,7 @@ dialog form{padding:20px}
         <select id="year" style="width:auto"></select>
       </div>
       <div class="figs" id="yfigs"></div>
+      <p class="note" id="ynote" style="margin:8px 0 0"></p>
       <div class="shelf" id="shelf"></div>
       <div class="mlab"></div>
     </div>
@@ -267,7 +275,7 @@ dialog form{padding:20px}
       <label>레벨<input id="fl" placeholder="예: JK3"></label>
     </div>
     <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="fo" style="width:22px;min-height:22px;margin:0">우리집 책장에 있는 책</label>
-    <label>메모<textarea id="fm" rows="2"></textarea></label>
+    <label>코멘트 <span class="mute">(하루 기록과 이미지에 다른 색으로 나와요)</span><textarea id="fm" rows="2"></textarea></label>
     <div class="row" style="justify-content:space-between">
       <button type="button" class="btn ghost" id="fdel" style="color:var(--acc)">삭제</button>
       <div class="row"><button type="button" class="btn" id="fcancel">취소</button><button class="btn pri" id="fsave">저장</button></div>
@@ -285,6 +293,7 @@ dialog form{padding:20px}
       <label>집중듣기 시간 (분)<input id="lmin" type="number" inputmode="numeric" min="1" required></label>
     </div>
     <div class="chips" id="lchips"><button type="button" data-m="10">10분</button><button type="button" data-m="15">15분</button><button type="button" data-m="20">20분</button><button type="button" data-m="30">30분</button><button type="button" data-m="40">40분</button><button type="button" data-m="60">60분</button></div>
+    <label>코멘트 <span class="mute">(하루 기록과 이미지에 나와요)</span><textarea id="lmemo" rows="2"></textarea></label>
     <div class="hist" id="lhist"></div>
     <div class="row" style="justify-content:space-between">
       <button type="button" class="btn ghost" id="ldel" style="color:var(--acc)">삭제</button>
@@ -315,7 +324,7 @@ let dbp;
 const db=()=>dbp||(dbp=new Promise((res,rej)=>{const r=indexedDB.open('readlog',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
 async function kvGet(k){const d=await db();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
 async function kvSet(k,v){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}
-const S={records:[],listens:[],children:['첫째'],child:'첫째',nlKey:'',kakaoKey:'',lastBackup:'',countMode:'times'};
+const S={records:[],listens:[],notes:{},children:['첫째'],child:'첫째',nlKey:'',kakaoKey:'',lastBackup:'',countMode:'times'};
 const mineL=()=>S.listens.filter(r=>r.child===S.child);
 const fmtMin=m=>{m=Math.round(+m||0);const h=Math.floor(m/60),r=m%60;return h?`${h}시간${r?' '+r+'분':''}`:`${r}분`};
 const LANGNAME={ko:'한글책',en:'영어책'};
@@ -326,7 +335,7 @@ let mode='read';try{mode=localStorage.getItem('mode')||'read'}catch(e){}
 const hasKey=()=>!!(S.nlKey||S.kakaoKey);
 const NOKEY='설정에 국립중앙도서관·카카오 키를 넣으면 한글책을 더 잘 찾아요.';
 const tm=r=>(r.times===''||r.times==null||isNaN(+r.times))?1:+r.times;
-async function save(){try{await kvSet('records',S.records);await kvSet('listens',S.listens);await kvSet('meta',{children:S.children,child:S.child,nlKey:S.nlKey,kakaoKey:S.kakaoKey,lastBackup:S.lastBackup,countMode:S.countMode})}catch(e){toast('저장하지 못했어요: '+e.message)}}
+async function save(){try{await kvSet('records',S.records);await kvSet('listens',S.listens);await kvSet('notes',S.notes);await kvSet('meta',{children:S.children,child:S.child,nlKey:S.nlKey,kakaoKey:S.kakaoKey,lastBackup:S.lastBackup,countMode:S.countMode})}catch(e){toast('저장하지 못했어요: '+e.message)}}
 const mine=()=>S.records.filter(r=>r.child===S.child);
 
 /* ---------- 화면 전환 ---------- */
@@ -350,7 +359,7 @@ function renderAdd(){
   const d=new Date(),ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
   $('#monthname').textContent=`${d.getFullYear()}년 ${d.getMonth()+1}월`;
   const mm=mine().filter(r=>r.date.startsWith(ym)),ko=sumBy(ofLang(mm,'ko')),en=sumBy(ofLang(mm,'en')),li=sumL(mineL().filter(r=>r.date.startsWith(ym)));
-  $('#quick').innerHTML=`<div class="fig"><b>${num(ko.pages)}</b><span>한글책 쪽 · ${num(ko.n)}권${ko.min?' · '+fmtMin(ko.min):''}</span></div><div class="fig"><b>${num(en.pages)}</b><span>영어책 쪽 · ${num(en.n)}권${en.min?' · '+fmtMin(en.min):''}</span></div><div class="fig"><b>${fmtMin(li.min)}</b><span>집중듣기 · ${num(li.n)}회</span></div>`;
+  $('#quick').innerHTML=`<div class="fig"><b>${num(ko.pages)}</b><span>한글책 쪽 · ${num(ko.n)}권${ko.min?' · '+fmtMin(ko.min):''}</span></div><div class="fig"><b>${num(en.pages)}</b><span>영어책 쪽 · ${num(en.n)}권${en.min?' · '+fmtMin(en.min):''}</span></div><div class="fig"><b class="t">${fmtMin(li.min)}</b><span>집중듣기 · ${num(li.n)}회</span></div>`;
   const rs=mine(),rec=[...rs].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)).slice(0,6);
   $('#recent').innerHTML=rec.length?rec.map(bookRow).join(''):'<p class="mute">아직 기록이 없어요. 바코드를 찍거나, 설정에서 이전 앱 기록을 불러오세요.</p>';
   if(!$('#dday').value){const ds=[...rs.map(r=>r.date),...mineL().map(r=>r.date)].sort();const last=ds[ds.length-1];$('#dday').value=last&&last<today()&&!ds.includes(today())?last:today()}
@@ -383,14 +392,14 @@ function openListen(r){
   const img=$('#lcov');img.hidden=!lBase.cover;if(lBase.cover)img.src=lBase.cover;
   $('#lcands').hidden=true;$('#lcands').innerHTML='';
   const prev=(r.title||r.isbn)?mineL().filter(x=>bk(x)===bk(r)&&x.id!==r.id).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)):[];
-  $('#lmin').value=r.id?r.minutes:(prev.length?prev[prev.length-1].minutes:'');
+  $('#lmin').value=r.id?r.minutes:(prev.length?prev[prev.length-1].minutes:'');$('#lmemo').value=r.id?(r.memo||''):'';
   $('#linfo').textContent=r.id?`이 책 집중듣기 총 ${prev.length+1}회`:prev.length?`이번이 ${prev.length+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?'처음 듣는 책이에요':'');
   $('#lhist').innerHTML=prev.length?prev.slice(-10).reverse().map(x=>`<div><span>${esc(x.date)} · ${fmtMin(x.minutes)}</span><button type="button" data-hdel="${esc(x.id)}">지우기</button></div>`).join(''):'';
   $('#ldel').hidden=!r.id;
   if(!$('#ldlg').open)$('#ldlg').showModal();
 }
 async function submitListen(){
-  const o={title:$('#lt').value.trim(),date:$('#ld').value,minutes:Math.max(0,+$('#lmin').value||0),lang:lLang,...lBase};
+  const o={title:$('#lt').value.trim(),date:$('#ld').value,minutes:Math.max(0,+$('#lmin').value||0),memo:$('#lmemo').value.trim(),lang:lLang,...lBase};
   if(!o.title||!o.date||!o.minutes){toast('제목, 날짜, 시간을 넣어 주세요.');return}
   if(lEditing)Object.assign(lEditing,o);else S.listens.push({id:uid(),child:S.child,ts:Date.now(),...o});
   await save();$('#ldlg').close();
@@ -410,8 +419,12 @@ async function onIsbnListen(isbn){
 const SCORE={'아주 재미있다.':5,'재미있다.':4,'보통이다.':3,'재미없다.':2,'아주 재미없다.':1};
 const dayList=day=>mine().filter(r=>r.date===day).sort((a,b)=>(a.ts||0)-(b.ts||0));
 const COL={ko:'#1d6f73',en:'#b97a12',listen:'#7a5cc4'};
+const NCOLS=['#e0457b','#2f6fd0','#e0641e','#2e8b57'];
+let nColor=NCOLS[0];try{nColor=localStorage.getItem('nColor')||nColor}catch(e){}
+const noteKey=day=>S.child+'|'+day;
+const noteLines=m=>String(m||'').split(/\n+/).map(s=>s.trim()).filter(Boolean).map(s=>[{t:'└ '+s,c:nColor,note:1}]);
 function dayModel(day){
-  const o=id=>$('#'+id).checked,[y,m,d]=day.split('-').map(Number),wd='일월화수목금토'[new Date(y,m-1,d).getDay()];
+  const o=id=>$('#'+id).checked,withNote=(L,r)=>o('onote')?[L,...noteLines(r.memo)]:[L],[y,m,d]=day.split('-').map(Number),wd='일월화수목금토'[new Date(y,m-1,d).getDay()];
   const rs=dayList(day),ls=mineL().filter(x=>x.date===day).sort((a,b)=>(a.ts||0)-(b.ts||0)),secs=[];
   const lineOf=r=>{const t=tm(r),L=[{t:(r.level?'['+r.level+'] ':'')+r.title,c:'#222'}];
     if(o('osr')&&r.series)L.push({t:` (${r.series})`,c:'#888'});
@@ -422,15 +435,16 @@ function dayModel(day){
     return L};
   for(const lg of ['ko','en']){const g=ofLang(rs,lg);if(!g.length)continue;const s=sumBy(g),ing=g.length-s.n;
     secs.push({name:LANGNAME[lg],color:COL[lg],sum:`${num(s.n)}권 ${num(s.pages)}쪽`+(s.min?` · ${fmtMin(s.min)}`:'')+(ing?` (읽는 중 ${ing}권)`:''),
-      groups:[g.filter(r=>tm(r)>0),g.filter(r=>tm(r)===0)].filter(x=>x.length).map(x=>({covers:o('ocv')?x.filter(r=>r.cover).map(r=>({src:r.cover,title:r.title})):[],lines:x.map(lineOf)}))})}
+      groups:[g.filter(r=>tm(r)>0),g.filter(r=>tm(r)===0)].filter(x=>x.length).map(x=>({covers:o('ocv')?x.filter(r=>r.cover).map(r=>({src:r.cover,title:r.title})):[],lines:x.flatMap(r=>withNote(lineOf(r),r))}))})}
   if(ls.length){const all=mineL(),t=sumL(ls),seen=new Set(),cov=[];
     for(const x of ls){if(o('ocv')&&x.cover&&!seen.has(bk(x))){seen.add(bk(x));cov.push({src:x.cover,title:x.title})}}
-    secs.push({name:'집중듣기',color:COL.listen,sum:`${fmtMin(t.min)} · ${t.n}회`,groups:[{covers:cov,lines:ls.map(x=>{const nth=all.filter(z=>bk(z)===bk(x)&&(z.date<x.date||(z.date===x.date&&(z.ts||0)<=(x.ts||0)))).length;
-      return [{t:x.title,c:'#222'},{t:` ${fmtMin(x.minutes)} (${nth}회째)`,c:'#888'}]})}]})}
+    secs.push({name:'집중듣기',color:COL.listen,sum:`${fmtMin(t.min)} · ${t.n}회`,groups:[{covers:cov,lines:ls.flatMap(x=>{const nth=all.filter(z=>bk(z)===bk(x)&&(z.date<x.date||(z.date===x.date&&(z.ts||0)<=(x.ts||0)))).length;
+      return withNote([{t:x.title,c:'#222'},{t:` ${fmtMin(x.minutes)} (${nth}회째)`,c:'#888'}],x)})}]})}
   const cum=[];
   if(o('osum')&&secs.length){const ym=day.slice(0,7),yy=String(y),rr=mine(),ll=mineL(),f=(p)=>{const a=rr.filter(r=>p(r.date)),b=ll.filter(r=>p(r.date));const pl=l=>{const s=sumBy(ofLang(a,l));return `${LANGNAME[l]} ${num(s.pages)}쪽${s.min?'('+fmtMin(s.min)+')':''}`};return `${pl('ko')} · ${pl('en')} · 집중듣기 ${fmtMin(sumL(b).min)}`};
     cum.push(`${m}월 누적: `+f(x=>x.startsWith(ym)&&x<=day),`${y}년 누적: `+f(x=>x.startsWith(yy)&&x<=day))}
-  return {title:`${y}년 ${m}월 ${d}일 (${wd}) ${S.child} 독서 기록`,secs,cum};
+  const note=o('onote')?String(S.notes[noteKey(day)]||'').split('\n').map(s=>s.trim()).filter(Boolean):[];
+  return {title:`${y}년 ${m}월 ${d}일 (${wd}) ${S.child} 독서 기록`,secs,cum,note};
 }
 function dayText(){
   const day=$('#dday').value,box=$('#dprev');if(!day){box.innerHTML='';return}
@@ -438,9 +452,12 @@ function dayText(){
   const runs=L=>L.map(x=>x.box?` <span style="display:inline-block;border:1px solid #999;padding:0 4px;font-size:12px;color:#555">${esc(x.t.trim())}</span>`:x.c==='#222'?esc(x.t):`<span style="color:${x.c}">${esc(x.t)}</span>`).join('');
   let h=M.secs.map((s,i)=>`<div style="font-weight:700;color:${s.color};margin:${i?16:0}px 0 6px">${esc(s.name)} <span style="font-weight:400;color:#888">${esc(s.sum)}</span></div>`+
     s.groups.map((g,j)=>(j?'<div><br></div>':'')+(g.covers.length?`<div>${g.covers.map(c=>`<img src="${esc(c.src)}" alt="${esc(c.title)}" style="${IMG}" referrerpolicy="no-referrer">`).join('')}</div>`:'')+g.lines.map(L=>`<div>${runs(L)}</div>`).join('')).join('')).join('');
-  if(!M.secs.length)h='<div>이날은 기록이 없어요.</div>';
+  if(!M.secs.length)h=M.note.length?'':'<div>이날은 기록이 없어요.</div>';
+  if(M.note.length)h+=(h?'<div><br></div>':'')+M.note.map(s=>`<div style="color:${nColor};font-weight:700">${esc(s)}</div>`).join('');
   if(M.cum.length)h+='<div><br></div>'+M.cum.map(c=>`<div style="color:#555">${esc(c)}</div>`).join('');
   box.innerHTML=h;$('#dimg').hidden=true;
+  const dn=$('#dnote');if(document.activeElement!==dn)dn.value=S.notes[noteKey(day)]||'';dn.style.color=nColor;
+  $('#ncol').innerHTML=NCOLS.map(c=>`<button type="button" data-c="${c}" class="${c===nColor?'on':''}" style="background:${c}" aria-label="코멘트 색"></button>`).join('');
   if(!coverBusy)$('#dstat').textContent='';
   if($('#ocv').checked)findCovers(dayList(day));
 }
@@ -455,7 +472,7 @@ async function dayImage(M){
   const wrap=(L,maxW)=>{const out=[];let cur=[],w=0;for(const r of L)for(const ch of [...r.t]){const cw=x.measureText(ch).width;if(w+cw>maxW&&cur.length){out.push(cur);cur=[];w=0;if(ch===' ')continue}const last=cur[cur.length-1];if(last&&last.c===r.c&&!!last.box===!!r.box)last.t+=ch;else cur.push({t:ch,c:r.c,box:r.box});w+=cw}if(cur.length)out.push(cur);return out};
   const pass=draw=>{let y=P;
     x.font=`700 40px ${F}`;if(draw){x.fillStyle='#222';x.fillText(M.title,P,y+40)}y+=72;
-    if(!M.secs.length){x.font=`400 28px ${F}`;if(draw){x.fillStyle='#888';x.fillText('이날은 기록이 없어요.',P,y+28)}y+=50}
+    if(!M.secs.length&&!M.note.length){x.font=`400 28px ${F}`;if(draw){x.fillStyle='#888';x.fillText('이날은 기록이 없어요.',P,y+28)}y+=50}
     for(const s of M.secs){
       x.font=`700 32px ${F}`;if(draw){x.fillStyle=s.color;x.fillRect(P,y+6,8,34);x.fillText(s.name,P+20,y+34);const nw=x.measureText(s.name).width;x.font=`400 26px ${F}`;x.fillStyle='#888';x.fillText(s.sum,P+34+nw,y+34)}y+=56;
       for(const g of s.groups){
@@ -468,6 +485,7 @@ async function dayImage(M){
         for(const L of g.lines)for(const ln of wrap(L,W-2*P)){if(draw){let lx=P;for(const r of ln){const tw=x.measureText(r.t).width;if(r.box){const sp=x.measureText(' ').width;lx+=6;x.strokeStyle='#999';x.lineWidth=2;x.strokeRect(lx+sp-6,y+4,tw-sp+12,38)}x.fillStyle=r.c;x.fillText(r.t,lx,y+32);lx+=tw+(r.box?6:0)}}y+=44}
         y+=12}
       y+=18}
+    if(M.note.length){x.font=`700 30px ${F}`;for(const t of M.note)for(const ln of wrap([{t,c:nColor}],W-2*P)){if(draw){x.fillStyle=nColor;x.fillText(ln.map(r=>r.t).join(''),P,y+34)}y+=46}y+=20}
     if(M.cum.length){x.font=`400 24px ${F}`;for(const t of M.cum)for(const ln of wrap([{t,c:'#555'}],W-2*P)){if(draw){x.fillStyle='#555';x.fillText(ln.map(r=>r.t).join(''),P,y+28)}y+=38}}
     return y+P};
   c.width=W;x.font=`400 28px ${F}`;const H=pass(false);c.height=H;x.fillStyle='#fff';x.fillRect(0,0,W,H);pass(true);
@@ -551,16 +569,25 @@ function renderStats(){
   const L=statKind==='listen',src=L?mineL():ofLang(mine(),statKind),f=L?sumL:sumBy,val=s=>L?s.min:s.pages,show=v=>L?fmtMin(v):num(v),unit=L?'':'쪽';
   const rs=src.filter(r=>r.date.startsWith(statYear)),t=f(rs);
   const months=Array.from({length:12},(_,i)=>f(rs.filter(r=>+r.date.slice(5,7)===i+1)));
-  const active=months.filter(m=>m.n).length||1,best=months.reduce((b,m,i)=>val(m)>val(months[b])?i:b,0);
+  const active=months.filter(m=>m.n).length||1;
+  /* 하루 평균: 지난 날수(안 읽은 날 포함, 오늘까지)로 나눔 */
+  const td=today(),Y=+statYear,dim=(y,m)=>new Date(y,m,0).getDate();
+  const daysM=(y,m)=>{const k=`${y}-${pad(m)}`;return k<td.slice(0,7)?dim(y,m):k===td.slice(0,7)?+td.slice(8):0};
+  const daysY=y=>Array.from({length:12},(_,i)=>daysM(y,i+1)).reduce((a,b)=>a+b,0);
+  const timeDays=rs=>new Set(rs.filter(r=>+r.minutes).map(r=>r.date)).size;
+  const perDay=(min,d)=>{if(!d||!min)return '-';const a=min/d;return a<1?`${Math.max(1,Math.round(a*60))}초`:fmtMin(a)};
+  const dY=daysY(Y),tdays=timeDays(rs);
   $('#yt').textContent=`${statYear}년 ${L?'집중듣기':LANGNAME[statKind]} ${show(val(t))}${unit}`;
-  $('#yfigs').innerHTML=L?`<div class="fig"><b>${num(t.n)}</b><span>회 들음</span></div><div class="fig"><b>${num(t.books)}</b><span>권 (책 수)</span></div><div class="fig"><b>${fmtMin(val(t)/active)}</b><span>월평균 시간</span></div>`
-    :`<div class="fig"><b>${num(t.n)}</b><span>권 · ${num(t.reads)}회 읽음</span></div><div class="fig"><b>${num(Math.round(val(t)/active))}</b><span>월평균 쪽수</span></div><div class="fig"><b>${t.min?fmtMin(t.min):'-'}</b><span>읽은 시간${t.min?` · 월평균 ${fmtMin(t.min/active)}`:''}</span></div>`;
+  $('#yfigs').innerHTML=L?`<div class="fig"><b>${num(t.n)}</b><span>회 · ${num(t.books)}권</span></div><div class="fig"><b class="t">${fmtMin(t.min/active)}</b><span>월평균 시간</span></div><div class="fig"><b class="t">${perDay(t.min,dY)}</b><span>하루 평균 시간</span></div>`
+    :`<div class="fig"><b>${num(t.n)}</b><span>권 · ${num(t.reads)}회 · 월평균 ${num(Math.round(val(t)/active))}쪽</span></div><div class="fig"><b class="t">${t.min?fmtMin(t.min):'-'}</b><span>읽은 시간</span></div><div class="fig"><b class="t">${perDay(t.min,dY)}</b><span>하루 평균 시간</span></div>`;
+  $('#ynote').textContent=t.min?`하루 평균은 ${statYear}년의 지난 ${num(dY)}일(안 읽은 날 포함)로 나눈 값이에요. 시간을 기록한 ${num(tdays)}일만 보면 하루 ${perDay(t.min,tdays)}이에요.`:(L?'':'기록할 때 "읽은 시간"을 넣으면 하루 평균 시간이 계산돼요.');
   const max=Math.max(1,...months.map(val)),cls=L?'li':statKind;
   $('#shelf').innerHTML=months.map(m=>`<div class="col" title="${show(val(m))}${unit}"><span class="v" style="bottom:calc(${val(m)/max*100}% + 2px)">${val(m)?(L?Math.round(val(m)/60*10)/10+'h':num(val(m))):''}</span><div class="seg ${cls}" style="height:${val(m)/max*100}%"></div></div>`).join('');
   document.querySelector('.mlab').innerHTML=months.map((_,i)=>`<span>${i+1}월</span>`).join('');
-  const hd=L?'<th>횟수</th><th>책 수</th><th>시간</th>':'<th>권수</th><th>읽은 횟수</th><th>쪽수</th><th>시간</th>',row=(lab,s)=>L?`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.books)}</td><td><b>${fmtMin(s.min)}</b></td>`:`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.reads)}</td><td><b>${num(s.pages)}</b></td><td>${s.min?fmtMin(s.min):'-'}</td>`;
-  $('#mtable').innerHTML=`<tr><th>월</th>${hd}</tr>`+months.map((m,i)=>`<tr>${row(i+1+'월',m)}</tr>`).join('')+`<tr>${row('<b>합계</b>',t)}</tr>`;
-  $('#ytable').innerHTML=`<tr><th>연도</th>${hd}</tr>`+ys.map(y=>`<tr>${row(y,f(src.filter(r=>r.date.startsWith(y))))}</tr>`).join('')+`<tr>${row('<b>전체</b>',f(src))}</tr>`;
+  const hd=(L?'<th>횟수</th><th>책 수</th><th>시간</th>':'<th>권수</th><th>읽은 횟수</th><th>쪽수</th><th>시간</th>')+'<th>하루 평균</th>',row=(lab,s,d)=>(L?`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.books)}</td><td><b>${fmtMin(s.min)}</b></td>`:`<td>${lab}</td><td>${num(s.n)}</td><td>${num(s.reads)}</td><td><b>${num(s.pages)}</b></td><td>${s.min?fmtMin(s.min):'-'}</td>`)+`<td>${perDay(s.min,d)}</td>`;
+  $('#mtable').innerHTML=`<tr><th>월</th>${hd}</tr>`+months.map((m,i)=>`<tr>${row(i+1+'월',m,daysM(Y,i+1))}</tr>`).join('')+`<tr>${row('<b>합계</b>',t,dY)}</tr>`;
+  const first=src.reduce((a,r)=>r.date<a?r.date:a,td),dAll=Math.max(1,Math.round((new Date(td)-new Date(first))/864e5)+1);
+  $('#ytable').innerHTML=`<tr><th>연도</th>${hd}</tr>`+ys.map(y=>`<tr>${row(y,f(src.filter(r=>r.date.startsWith(y))),daysY(+y))}</tr>`).join('')+`<tr>${row('<b>전체</b>',f(src),dAll)}</tr>`;
 }
 
 /* ---------- 목록 ---------- */
@@ -727,11 +754,12 @@ async function importFile(file){
 /* ---------- 백업 ---------- */
 function downloadBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 function download(name,text,type){downloadBlob(name,new Blob([text],{type}))}
-async function backup(){download(`독서기록_백업_${today()}.json`,JSON.stringify({app:'readlog',version:2,saved:new Date().toISOString(),children:S.children,records:S.records,listens:S.listens}),'application/json');S.lastBackup=today();await save();renderSet()}
+async function backup(){download(`독서기록_백업_${today()}.json`,JSON.stringify({app:'readlog',version:2,saved:new Date().toISOString(),children:S.children,records:S.records,listens:S.listens,notes:S.notes}),'application/json');S.lastBackup=today();await save();renderSet()}
 async function restore(file){
   try{const d=JSON.parse(await file.text());if(!Array.isArray(d.records))throw new Error('백업 파일이 아니에요.');
     const ids=new Set(S.records.map(r=>r.id));let add=0;for(const r of d.records)if(!ids.has(r.id)){S.records.push(r);add++}
     const lids=new Set(S.listens.map(r=>r.id));for(const r of d.listens||[])if(!lids.has(r.id)){S.listens.push(r);add++}
+    for(const [k,v] of Object.entries(d.notes||{}))if(!S.notes[k])S.notes[k]=v;
     for(const c of d.children||[])if(!S.children.includes(c))S.children.push(c);
     await save();toast(`${num(add)}개 기록을 합쳤어요.`);render();
   }catch(e){toast('불러오지 못했어요: '+e.message)}
@@ -790,11 +818,13 @@ $('#flang').onchange=$('#fyear').onchange=()=>{listN=100;renderList()};
 $('#more').onclick=()=>{listN+=200;renderList()};
 $('#kidform').onsubmit=async e=>{e.preventDefault();const n=$('#kidname').value.trim();if(!n||S.children.includes(n))return;S.children.push(n);S.child=n;$('#kidname').value='';await save();render()};
 $('#kidlist').onclick=async e=>{const r=e.target.closest('[data-ren]'),d=e.target.closest('[data-delkid]');
-  if(r){const o=r.dataset.ren,n=(prompt('새 이름',o)||'').trim();if(!n||n===o||S.children.includes(n))return;S.children=S.children.map(c=>c===o?n:c);[...S.records,...S.listens].forEach(x=>{if(x.child===o)x.child=n});if(S.child===o)S.child=n;await save();render()}
-  if(d){const o=d.dataset.delkid,c=S.records.filter(x=>x.child===o).length,cl=S.listens.filter(x=>x.child===o).length;if(!confirm(`${o}의 기록 ${c}권${cl?`과 집중듣기 ${cl}회`:''}를 모두 지울까요? 되돌릴 수 없어요.`))return;S.records=S.records.filter(x=>x.child!==o);S.listens=S.listens.filter(x=>x.child!==o);S.children=S.children.filter(x=>x!==o);if(S.child===o)S.child=S.children[0];await save();render()}};
+  if(r){const o=r.dataset.ren,n=(prompt('새 이름',o)||'').trim();if(!n||n===o||S.children.includes(n))return;S.children=S.children.map(c=>c===o?n:c);[...S.records,...S.listens].forEach(x=>{if(x.child===o)x.child=n});for(const k of Object.keys(S.notes))if(k.startsWith(o+'|')){S.notes[n+k.slice(o.length)]=S.notes[k];delete S.notes[k]}if(S.child===o)S.child=n;await save();render()}
+  if(d){const o=d.dataset.delkid,c=S.records.filter(x=>x.child===o).length,cl=S.listens.filter(x=>x.child===o).length;if(!confirm(`${o}의 기록 ${c}권${cl?`과 집중듣기 ${cl}회`:''}를 모두 지울까요? 되돌릴 수 없어요.`))return;S.records=S.records.filter(x=>x.child!==o);S.listens=S.listens.filter(x=>x.child!==o);for(const k of Object.keys(S.notes))if(k.startsWith(o+'|'))delete S.notes[k];S.children=S.children.filter(x=>x!==o);if(S.child===o)S.child=S.children[0];await save();render()}};
 $('#impfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f)};
-$('#dday').onchange=dayText;$('#dcopy').onclick=copyDay;
-for(const id of ['ocv','osr','ort','oau','osum']){const el=$('#'+id);try{const v=localStorage.getItem('opt_'+id);if(v!==null)el.checked=v==='1'}catch(e){}el.onchange=()=>{try{localStorage.setItem('opt_'+id,el.checked?'1':'0')}catch(e){}dayText()}}
+$('#dday').onchange=dayText;
+let dnT;$('#dnote').oninput=()=>{const day=$('#dday').value;if(!day)return;const v=$('#dnote').value;if(v.trim())S.notes[noteKey(day)]=v;else delete S.notes[noteKey(day)];clearTimeout(dnT);dnT=setTimeout(async()=>{await save();dayText()},500)};
+$('#ncol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;nColor=b.dataset.c;try{localStorage.setItem('nColor',nColor)}catch(x){}dayText()};$('#dcopy').onclick=copyDay;
+for(const id of ['ocv','osr','ort','oau','osum','onote']){const el=$('#'+id);try{const v=localStorage.getItem('opt_'+id);if(v!==null)el.checked=v==='1'}catch(e){}el.onchange=()=>{try{localStorage.setItem('opt_'+id,el.checked?'1':'0')}catch(e){}dayText()}}
 $('#cmode').onclick=async e=>{const b=e.target.closest('button');if(!b)return;S.countMode=b.dataset.v;await save();renderSet();toast(S.countMode==='times'?'쪽수를 읽은 횟수만큼 곱해서 셉니다.':'쪽수를 한 번만 셉니다.')};
 $('#bak').onclick=backup;$('#csv').onclick=exportCsv;
 $('#restore').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
@@ -815,7 +845,7 @@ $('#keytest').onclick=async()=>{
 $('#keyform').onsubmit=async e=>{e.preventDefault();S.nlKey=$('#nlkey').value.trim();S.kakaoKey=$('#kakey').value.trim();keyWarned={};await save();toast(hasKey()?'키를 저장했어요.':'키를 지웠어요.')};
 
 (async()=>{
-  try{const m=await kvGet('meta');if(m)Object.assign(S,m);S.records=(await kvGet('records'))||[];S.listens=(await kvGet('listens'))||[]}catch(e){toast('저장소를 열 수 없어요. 다른 브라우저로 열어 보세요.')}
+  try{const m=await kvGet('meta');if(m)Object.assign(S,m);S.records=(await kvGet('records'))||[];S.listens=(await kvGet('listens'))||[];S.notes=(await kvGet('notes'))||{}}catch(e){toast('저장소를 열 수 없어요. 다른 브라우저로 열어 보세요.')}
   if(!S.children.includes(S.child))S.child=S.children[0];
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   render();
