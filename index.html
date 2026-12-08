@@ -119,6 +119,10 @@ dialog form{padding:20px}
 </nav>
 <main>
   <section id="v-add">
+    <div class="card" id="bakwarn" hidden style="border:2px solid var(--acc)">
+      <p style="margin:0 0 10px" id="bakmsg"></p>
+      <div class="row"><button class="btn pri" id="bakshare2" style="flex:1">지금 백업 보내기</button><button class="btn" id="baklater">나중에</button></div>
+    </div>
     <div class="card">
       <div class="seg2" id="modeseg" style="margin-top:0"><button type="button" data-v="read">책 읽기 기록</button><button type="button" data-v="listen">집중듣기 기록</button></div>
       <button class="btn pri scanbtn" id="scan">바코드 찍기</button>
@@ -230,10 +234,11 @@ dialog form{padding:20px}
     </div>
     <div class="card">
       <h3 style="font-size:20px;margin-bottom:6px">백업</h3>
-      <p class="note">기록은 이 기기의 브라우저 안에만 저장돼요. 브라우저 데이터를 지우면 함께 지워지니 가끔 백업 파일을 받아 두세요. 다른 기기로 옮길 때도 백업 파일을 쓰면 돼요.</p>
+      <p class="note">기록은 이 기기의 브라우저 안에만 저장돼요. 브라우저 데이터를 지우거나 휴대폰을 바꾸면 사라질 수 있으니, <b>백업 보내기</b>로 카카오톡 "나와의 채팅"이나 구글 드라이브에 보관해 두세요. 2주가 지나면 기록 화면에서 알려 드려요. 되살릴 때는 보관해 둔 파일을 받아서 "백업 불러오기"로 고르면 돼요.</p>
       <div class="row">
-        <button class="btn pri" id="bak">백업 파일 받기</button>
-        <label class="btn" style="margin:0;color:var(--ink)">백업 불러오기<input type="file" id="restore" accept=".json" hidden></label>
+        <button class="btn pri" id="bakshare">백업 보내기 (카톡·드라이브)</button>
+        <button class="btn" id="bak">백업 파일 받기</button>
+        <label class="btn" style="margin:0;color:var(--ink)">백업 불러오기<input type="file" id="restore" accept=".json,application/json,text/plain" hidden></label>
         <button class="btn" id="csv">엑셀용 CSV 받기</button>
       </div>
       <p class="mute" id="lastbak"></p>
@@ -355,7 +360,7 @@ function renderMode(){
   $('#rcard').hidden=mode==='listen';$('#lcard').hidden=mode!=='listen';
 }
 function renderAdd(){
-  renderMode();
+  renderMode();renderBakWarn();
   const d=new Date(),ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
   $('#monthname').textContent=`${d.getFullYear()}년 ${d.getMonth()+1}월`;
   const mm=mine().filter(r=>r.date.startsWith(ym)),ko=sumBy(ofLang(mm,'ko')),en=sumBy(ofLang(mm,'en')),li=sumL(mineL().filter(r=>r.date.startsWith(ym)));
@@ -754,7 +759,32 @@ async function importFile(file){
 /* ---------- 백업 ---------- */
 function downloadBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 function download(name,text,type){downloadBlob(name,new Blob([text],{type}))}
-async function backup(){download(`독서기록_백업_${today()}.json`,JSON.stringify({app:'readlog',version:2,saved:new Date().toISOString(),children:S.children,records:S.records,listens:S.listens,notes:S.notes}),'application/json');S.lastBackup=today();await save();renderSet()}
+const backupName=()=>`독서기록_백업_${today()}.json`;
+const backupText=()=>JSON.stringify({app:'readlog',version:2,saved:new Date().toISOString(),children:S.children,records:S.records,listens:S.listens,notes:S.notes});
+async function backupDone(){S.lastBackup=today();await save();renderSet();renderBakWarn()}
+async function backup(){download(backupName(),backupText(),'application/json');await backupDone()}
+/* 공유 창으로 보내기: 카카오톡 나와의 채팅·구글 드라이브·메일 등 */
+async function shareBackup(){
+  const name=backupName(),text=backupText();
+  const files=[new File([text],name,{type:'application/json'}),new File([text],name,{type:'text/plain'})];
+  for(const f of files){
+    if(!(navigator.canShare&&navigator.canShare({files:[f]})))continue;
+    try{await navigator.share({files:[f],title:name});await backupDone();toast('백업을 보냈어요. 보낸 곳에 잘 들어갔는지 확인해 주세요.');return}
+    catch(e){if(e.name==='AbortError'){toast('보내기를 취소했어요.');return}}
+  }
+  download(name,text,'application/json');await backupDone();
+  toast('이 브라우저는 바로 보내기가 안 돼서 파일로 받았어요. "내 파일 → 다운로드"에서 카톡이나 드라이브로 보내 주세요.');
+}
+const daysSince=d=>d?Math.floor((new Date(today())-new Date(d))/864e5):Infinity;
+function renderBakWarn(){
+  const box=$('#bakwarn');if(!box)return;
+  const has=S.records.length+S.listens.length>0;
+  const first=Math.min(...[...S.records,...S.listens].map(r=>r.ts||Date.now()),Date.now());
+  const n=S.lastBackup?daysSince(S.lastBackup):Math.floor((Date.now()-first)/864e5);let snooze='';try{snooze=localStorage.getItem('bakSnooze')||''}catch(e){}
+  const show=has&&n>=14&&!(snooze&&snooze>today());
+  box.hidden=!show;if(!show)return;
+  $('#bakmsg').innerHTML=S.lastBackup?`<b>백업한 지 ${n}일이 지났어요.</b> 기록이 사라지지 않도록 카카오톡 "나와의 채팅"이나 구글 드라이브로 백업을 보내 두세요.`:`<b>아직 백업을 한 번도 안 했어요.</b> 기록이 사라지지 않도록 카카오톡 "나와의 채팅"이나 구글 드라이브로 백업을 보내 두세요.`;
+}
 async function restore(file){
   try{const d=JSON.parse(await file.text());if(!Array.isArray(d.records))throw new Error('백업 파일이 아니에요.');
     const ids=new Set(S.records.map(r=>r.id));let add=0;for(const r of d.records)if(!ids.has(r.id)){S.records.push(r);add++}
@@ -826,7 +856,8 @@ let dnT;$('#dnote').oninput=()=>{const day=$('#dday').value;if(!day)return;const
 $('#ncol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;nColor=b.dataset.c;try{localStorage.setItem('nColor',nColor)}catch(x){}dayText()};$('#dcopy').onclick=copyDay;
 for(const id of ['ocv','osr','ort','oau','osum','onote']){const el=$('#'+id);try{const v=localStorage.getItem('opt_'+id);if(v!==null)el.checked=v==='1'}catch(e){}el.onchange=()=>{try{localStorage.setItem('opt_'+id,el.checked?'1':'0')}catch(e){}dayText()}}
 $('#cmode').onclick=async e=>{const b=e.target.closest('button');if(!b)return;S.countMode=b.dataset.v;await save();renderSet();toast(S.countMode==='times'?'쪽수를 읽은 횟수만큼 곱해서 셉니다.':'쪽수를 한 번만 셉니다.')};
-$('#bak').onclick=backup;$('#csv').onclick=exportCsv;
+$('#bak').onclick=backup;$('#bakshare').onclick=shareBackup;$('#bakshare2').onclick=shareBackup;
+$('#baklater').onclick=()=>{const d=new Date();d.setDate(d.getDate()+3);try{localStorage.setItem('bakSnooze',`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`)}catch(e){}$('#bakwarn').hidden=true;toast('3일 뒤에 다시 알려 드릴게요.')};$('#csv').onclick=exportCsv;
 $('#restore').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 $('#keytest').onclick=async()=>{
   S.nlKey=$('#nlkey').value.trim();S.kakaoKey=$('#kakey').value.trim();await save();
