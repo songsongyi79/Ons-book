@@ -778,25 +778,39 @@ async function submitForm(){
 
 /* ---------- 이전 기록 불러오기 ---------- */
 function xlDate(v){v=String(v).trim();if(/^\d{4}[-./]\d{1,2}[-./]\d{1,2}/.test(v)){const p=v.split(/[-./\s]/);return `${p[0]}-${pad(p[1])}-${pad(p[2])}`}if(/^\d+(\.\d+)?$/.test(v)&&+v>20000){const d=new Date(Math.round((+v-25569)*864e5));return d.toISOString().slice(0,10)}return ''}
-/* 집중듣기 목록: 한 줄 = 책 한 권. 횟수 = 그 책을 지금까지 들은 총 횟수, 날짜 = 마지막으로 들은 날, 집듣시간 = 한 번 듣는 시간.
-   마지막 날짜에 1회를 기록하고, 나머지(횟수-1)는 날짜를 모르는 이전 횟수(prior)로 보관 → 책별 누적 횟수에는 들어가고 날짜별 통계에는 따로 표시 */
+/* 이전 앱 집중듣기·흘려듣기 목록은 두 가지 모양이 있어요.
+   ① 반복 합산: 한 줄 = 책(영상) 한 개, 횟수 = 지금까지 들은 총 횟수, 날짜 = 마지막 날 → 마지막 날짜에 1회, 나머지는 날짜 모르는 이전 횟수(prior)
+   ② 반복 모두 표기: 한 줄 = 들은 한 번(같은 제목이 여러 줄) → 줄마다 그 날짜에 기록, 하루 평균까지 정확 */
 const toMin=v=>{v=String(v||'');const h=+(v.match(/(\d+)\s*시간/)||[0,0])[1],m=+(v.match(/(\d+)\s*분/)||[0,0])[1];if(h||m)return h*60+m;const n=+v.replace(/[^\d.]/g,'');return isNaN(n)?0:Math.round(n)};
+const isImported=r=>r.imp||'oldNo' in r;
 async function importListens(rows,hi,c,ct,msg,kind){
-  const W=kind==='watch',K=KIND[W?'watch':'listen'];
-  const keys=new Set(mineK(W?'watch':'listen').map(r=>`${r.date}|${r.title}|${r.oldNo||''}`));let add=0,skip=0,bad=0,sess=0;const now=Date.now();
+  const W=kind==='watch',kd=W?'watch':'listen',K=KIND[kd],unit=W?'편':'권',saw=W?'본':'들은';
+  const body=rows.slice(hi+1).filter(r=>String(r[c.title]||'').trim());
+  const each1=c.cnt<0||body.every(r=>!(+r[c.cnt]>1)); /* 횟수가 모두 1 = 반복 모두 표기(한 줄 = 한 번) */
+  const old=mineK(kd).filter(isImported);
+  if(old.length){
+    if(!confirm(`전에 불러온 ${S.child}의 ${K.name} 기록(${num(cntP(old))}회)이 있어요.\n\n[확인] 전에 불러온 기록을 지우고 이 파일로 바꾸기 (앱에서 직접 넣은 기록은 그대로 남아요)\n[취소] 불러오지 않기`)){msg.textContent='취소했어요. 아무것도 바뀌지 않았어요.';return}
+    const del=new Set(old.map(r=>r.id));S.listens=S.listens.filter(r=>!del.has(r.id));
+  }
+  const manual=new Set(mineK(kd).map(r=>`${r.date}|${r.title}`));
+  let add=0,skip=0,bad=0,sess=0,books=new Set();const now=Date.now();
   rows.slice(hi+1).forEach((r,i)=>{
     let t=String(r[c.title]||'').trim();const date=xlDate(r[c.dt]);if(!t||!date){bad++;return}
     let level='',vcat='';const m=t.match(/^\[([^\]]+)\]\s*(.*)$/);if(m){level=m[1];t=m[2].trim();
       /* 흘려듣기: "[JD3 - 시리즈애니] 제목" → 레벨 JD3, 분류 시리즈애니 */
       const lv=level.match(/^(.*?)\s+-\s+(.*)$/);if(lv){level=lv[1].trim();vcat=lv[2].trim()}}
-    const oldNo=c.no>=0?String(r[c.no]):'',k=`${date}|${t}|${oldNo}`;if(keys.has(k)){skip++;return}keys.add(k);
-    const times=c.cnt>=0&&String(r[c.cnt]).trim()!==''&&+r[c.cnt]>0?Math.round(+r[c.cnt]):1,each=ct>=0?toMin(r[ct]):0;
-    S.listens.push({id:uid(),child:S.child,ts:now-i,title:t,level,lang:hasHangul(t.replace(/\(.*$/,'').replace(/시리즈|종합/g,''))?'ko':'en',...(W?{kind:'watch',grade:c.gr>=0?String(r[c.gr]).trim():''}:{}),minutes:each,prior:times-1,priorMin:each*(times-1),category:vcat||(c.cat>=0?String(r[c.cat]).trim():''),owned:c.own>=0&&/o|y|있/i.test(r[c.own]),series:c.ser>=0?String(r[c.ser]).trim():'',author:c.au>=0?String(r[c.au]).trim():'',publisher:c.pub>=0?String(r[c.pub]).trim():'',pages:+String(r[c.pg]||'').replace(/[^\d]/g,'')||0,rating:c.rt>=0?String(r[c.rt]).trim():'',date,cover:'',isbn:'',memo:'',oldNo});add++;sess+=times;
+    if(manual.has(`${date}|${t}`)){skip++;return} /* 앱에서 직접 넣은 같은 날 기록은 건너뜀 */
+    const oldNo=c.no>=0?String(r[c.no]):'';
+    const n=c.cnt>=0&&String(r[c.cnt]).trim()!==''&&+r[c.cnt]>0?Math.round(+r[c.cnt]):1,each=ct>=0?toMin(r[ct]):0;
+    const cnt=each1?{times:n,minutes:each*n,prior:0,priorMin:0}:{minutes:each,prior:n-1,priorMin:each*(n-1)};
+    S.listens.push({id:uid(),child:S.child,ts:now-i,imp:1,title:t,level,lang:hasHangul(t.replace(/\(.*$/,'').replace(/시리즈|종합/g,''))?'ko':'en',...(W?{kind:'watch',grade:c.gr>=0?String(r[c.gr]).trim():''}:{}),...cnt,category:vcat||(c.cat>=0?String(r[c.cat]).trim():''),owned:c.own>=0&&/o|y|있/i.test(r[c.own]),series:c.ser>=0?String(r[c.ser]).trim():'',author:c.au>=0?String(r[c.au]).trim():'',publisher:c.pub>=0?String(r[c.pub]).trim():'',pages:+String(r[c.pg]||'').replace(/[^\d]/g,'')||0,rating:c.rt>=0?String(r[c.rt]).trim():'',date,cover:'',isbn:'',memo:'',oldNo});
+    add++;sess+=n;books.add(t);
   });
   await save();
-  const unit=W?'편':'권',saw=W?'본':'들은';
-  msg.textContent=(add?`${S.child}: ${K.name} ${K.thing} ${num(add)}${unit}(총 ${num(sess)}회)을 불러왔어요. 마지막으로 ${saw} 날짜에 1회씩 들어가고, 그 전 횟수는 ${K.thing}별 누적 횟수와 통계의 "이전 앱(날짜 모름)"에 들어가요.`:`${S.child}: 새로 불러온 ${K.name} 기록이 없어요.`)+(skip?` 이미 있던 ${num(skip)}줄은 건너뛰었어요.`:'')+(bad?` 날짜나 제목이 없는 ${num(bad)}줄은 제외했어요.`:'');
-  toast(`${K.name} ${K.thing} ${num(add)}${unit}을 불러왔어요.`);renderKids();renderSet();
+  msg.textContent=(add?(each1?`${S.child}: ${K.name} ${num(sess)}회(${K.thing} ${num(books.size)}${unit})를 들은 날짜 그대로 불러왔어요. 하루 평균도 정확하게 계산돼요.`
+      :`${S.child}: ${K.name} ${K.thing} ${num(add)}${unit}(총 ${num(sess)}회)을 불러왔어요. 마지막으로 ${saw} 날짜에 1회씩 들어가고, 그 전 횟수는 ${K.thing}별 누적 횟수와 통계의 "이전 앱(날짜 모름)"에 들어가요. "반복 모두 표기"로 받은 파일을 쓰면 날짜가 모두 들어가요.`)
+    :`${S.child}: 새로 불러온 ${K.name} 기록이 없어요.`)+(old.length?` 전에 불러온 기록은 이 파일로 바꿨어요.`:'')+(skip?` 앱에서 직접 넣은 같은 날 기록 ${num(skip)}줄은 건너뛰었어요.`:'')+(bad?` 날짜나 제목이 없는 ${num(bad)}줄은 제외했어요.`:'');
+  toast(`${K.name} ${num(sess)}회를 불러왔어요.`);renderKids();renderSet();
 }
 async function importFile(file){
   const msg=$('#impmsg');msg.textContent='파일을 읽는 중…';
