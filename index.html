@@ -625,10 +625,10 @@ function dayModel(day){
 function dayText(){
   const day=$('#dday').value,box=$('#dprev');if(!day){box.innerHTML='';return}
   const M=dayModel(day),IMG='width:100px;height:auto;margin:0 8px 8px 0;border:1px solid #ddd;vertical-align:top';
-  const runs=L=>L.map(x=>x.box?` <span style="display:inline-block;border:1px solid #999;padding:0 4px;font-size:12px;color:#555">${esc(x.t.trim())}</span>`:x.c==='#222'?esc(x.t):`<span style="color:${x.c}">${esc(x.t)}</span>`).join('');
+  const runs=L=>L.map(x=>x.box?` <span class="score" style="display:inline-block;border:1px solid #999;padding:0 4px;font-size:12px;color:#555">${esc(x.t.trim())}</span>`:x.c==='#222'?esc(x.t):`<span style="color:${x.c}">${esc(x.t)}</span>`).join('');
   /* 한글책·영어책·집중듣기·흘려듣기 사이에 빈 줄 (블로그에 붙여 넣어도 칸이 띄워지도록 여백 대신 빈 줄로) */
   let h=M.secs.map((s,i)=>(i?'<div><br></div>':'')+`<div style="font-weight:700;color:${s.color};margin:0 0 6px">${esc(s.name)} <span style="font-weight:400;color:#888">${esc(s.sum)}</span></div>`+
-    s.groups.map((g,j)=>(j?'<div><br></div>':'')+(g.covers.length?`<div>${g.covers.map(c=>`<img src="${esc(c.src)}" alt="${esc(c.title)}" style="${IMG}" referrerpolicy="no-referrer">`).join('')}</div>`:'')+g.lines.map(L=>`<div>${runs(L)}</div>`).join('')).join('')).join('');
+    s.groups.map((g,j)=>(j?'<div><br></div>':'')+(g.covers.length?`<div class="covers">${g.covers.map(c=>`<img src="${esc(c.src)}" alt="${esc(c.title)}" style="${IMG}" referrerpolicy="no-referrer">`).join('')}</div>`:'')+g.lines.map(L=>`<div>${runs(L)}</div>`).join('')).join('')).join('');
   if(!M.secs.length)h=M.note.length?'':'<div>이날은 기록이 없어요.</div>';
   if(M.note.length)h+=(h?'<div><br></div>':'')+M.note.map(s=>`<div style="color:${nColor};font-weight:700">${esc(s)}</div>`).join('');
   if(M.cum.length)h+='<div><br></div>'+M.cum.map(c=>`<div style="color:#555">${esc(c)}</div>`).join('');
@@ -770,10 +770,16 @@ async function searchBooks(q,au){
 }
 const toDataUrl=async u=>{if(u.startsWith('data:'))return u;const b=await fetch(proxy(u)).then(r=>{if(!r.ok)throw 0;return r.blob()});return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})};
 async function copyDay(){
-  const box=$('#dprev'),html=box.innerHTML,text=box.innerText.replace(/\n{3,}/g,'\n\n');
-  const htmlP=(async()=>{const t=document.createElement('div');t.innerHTML=html;for(const im of t.querySelectorAll('img')){try{im.src=await toDataUrl(im.getAttribute('src'))}catch(e){}}return new Blob([t.innerHTML],{type:'text/html'})})();
+  /* 블로그용: 표지는 이미지에 이미 있으니 빼고, 점수 네모 칸은 "(4점)"으로 */
+  const box=$('#dprev'),t=document.createElement('div');t.innerHTML=box.innerHTML;
+  t.querySelectorAll('.covers').forEach(e=>e.remove());
+  t.querySelectorAll('.score').forEach(e=>e.replaceWith(` (${e.textContent.trim()})`));
+  const html=t.innerHTML;
+  const tmp=document.createElement('div');tmp.style.cssText='position:fixed;left:-9999px;top:0;white-space:normal';tmp.innerHTML=html;document.body.appendChild(tmp);
+  const text=tmp.innerText.replace(/\n{3,}/g,'\n\n').trim();tmp.remove();
+  const htmlP=Promise.resolve(new Blob([html],{type:'text/html'}));
   try{await navigator.clipboard.write([new ClipboardItem({'text/html':htmlP,'text/plain':new Blob([text],{type:'text/plain'})})]);toast('복사했어요. 블로그 글쓰기 화면에 붙여 넣으세요.');return}catch(e){}
-  try{const rg=document.createRange();rg.selectNodeContents(box);const s=getSelection();s.removeAllRanges();s.addRange(rg);document.execCommand('copy');s.removeAllRanges();toast('복사했어요. 블로그 글쓰기 화면에 붙여 넣으세요.')}
+  try{const c=document.createElement('div');c.style.cssText='position:fixed;left:-9999px;top:0';c.innerHTML=html;document.body.appendChild(c);const rg=document.createRange();rg.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(rg);document.execCommand('copy');s.removeAllRanges();c.remove();toast('복사했어요. 블로그 글쓰기 화면에 붙여 넣으세요.')}
   catch(e){toast('복사하지 못했어요. 상자 안을 길게 눌러 직접 복사해 주세요.')}
 }
 
