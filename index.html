@@ -985,6 +985,7 @@ async function saveQr(){
    내 드라이브의 앱 전용 숨은 공간(appDataFolder)에 readlog.json 하나를 두고, 기기 기록과 합쳐서 양쪽을 같게 맞춤.
    합치는 규칙: 같은 기록은 나중에 고친 쪽(mt/ts), 지운 기록(S.del)은 양쪽에서 지움, 코멘트·하루시간·아이 이름은 S.kmt 시각이 나중인 쪽 */
 const GSCOPE='https://www.googleapis.com/auth/drive.appdata';
+const GCID_DEFAULT='13300541812-1oqranakeng0bituqdmbn2cq953g0gvv.apps.googleusercontent.com';/* 이 앱용 구글 클라이언트 ID (공개 식별자) */
 let gTok='',gExp=0,gBusy=false,gAgain=false,gTimer=0;
 try{const v=JSON.parse(sessionStorage.getItem('gtok')||'null');if(v&&v[1]>Date.now()){gTok=v[0];gExp=v[1]}}catch(e){}
 const gValid=()=>gTok&&Date.now()<gExp-60000;
@@ -1133,6 +1134,7 @@ $('#keyform').onsubmit=async e=>{e.preventDefault();S.nlKey=$('#nlkey').value.tr
 (async()=>{
   try{const m=await kvGet('meta');if(m)Object.assign(S,m);S.records=(await kvGet('records'))||[];S.listens=(await kvGet('listens'))||[];S.notes=(await kvGet('notes'))||{};S.dmin=(await kvGet('dmin'))||{};const sy=await kvGet('sync');if(sy){S.del=sy.del||{};S.kmt=sy.kmt||{}}}catch(e){toast('저장소를 열 수 없어요. 다른 브라우저로 열어 보세요.')}
   if(!S.children.includes(S.child))S.child=S.children[0];
+  if(!S.gcid)S.gcid=GCID_DEFAULT;
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   render();renderGbar();
   if(S.gOn&&gValid())syncNow(false);
