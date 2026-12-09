@@ -276,6 +276,7 @@ dialog form{padding:20px}
         <label>카카오 REST API 키<input id="kakey" autocomplete="off" spellcheck="false"></label>
         <label>TMDB API 키 <span class="mute">(선택 · 넷플릭스·디즈니 영상 포스터)</span><input id="tmkey" autocomplete="off" spellcheck="false"></label>
         <div class="row"><button class="btn">저장</button><button type="button" class="btn" id="keytest">키 확인</button></div>
+        <p class="mute" style="font-size:13px;margin:8px 0 0">이 앱은 TMDB API를 사용하지만 TMDB의 보증이나 인증을 받은 것은 아니에요. 하루 기록 이미지에 TMDB 포스터가 들어가면 아래에 출처가 자동으로 붙어요.</p>
       </form>
       <div id="keyres" class="note" style="white-space:pre-wrap;margin-top:10px"></div>
     </div>
@@ -663,6 +664,8 @@ async function dayImage(M){
       y+=18}
     if(M.note.length){x.font=`700 30px ${F}`;for(const t of M.note)for(const ln of wrap([{t,c:nColor}],W-2*P)){if(draw){x.fillStyle=nColor;x.fillText(ln.map(r=>r.t).join(''),P,y+34)}y+=46}y+=20}
     if(M.cum.length){x.font=`400 24px ${F}`;for(const t of M.cum)for(const ln of wrap([{t,c:'#555'}],W-2*P)){if(draw){x.fillStyle='#555';x.fillText(ln.map(r=>r.t).join(''),P,y+28)}y+=38}}
+    /* TMDB 포스터가 들어가면 출처 표시 (TMDB 이용 조건) */
+    if(srcs.some(s=>/image\.tmdb\.org/.test(s))){y+=10;x.font=`400 20px ${F}`;if(draw){x.fillStyle='#999';x.textAlign='right';x.fillText('포스터 출처: TMDB (www.themoviedb.org)',W-P,y+22);x.textAlign='left'}y+=30}
     return y+P};
   c.width=W;x.font=`400 28px ${F}`;const H=pass(false);c.height=H;x.fillStyle='#fff';x.fillRect(0,0,W,H);pass(true);
   return await new Promise(r=>c.toBlob(r,'image/png'));
