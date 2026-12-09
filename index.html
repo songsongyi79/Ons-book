@@ -677,9 +677,10 @@ async function saveDayImage(){
   try{
     const blob=await dayImage(dayModel(day)),name=`독서기록_${day}.png`,file=new File([blob],name,{type:'image/png'});
     const img=$('#dimg');if(img.src)URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(blob);img.hidden=false;
-    let shared=false;
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});shared=true}catch(e){if(e.name==='AbortError')shared=true}}
-    if(!shared){downloadBlob(name,blob);toast('이미지를 저장했어요. 아래 그림을 길게 눌러 저장해도 돼요.')}
+    /* 휴대폰: 공유 창(블로그 앱으로 바로 보내기) / PC: 바로 파일로 저장 */
+    let shared=false;const mobile=(navigator.userAgentData&&navigator.userAgentData.mobile)||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    if(mobile&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});shared=true}catch(e){if(e.name==='AbortError')shared=true}}
+    if(!shared){downloadBlob(name,blob);toast(mobile?'이미지를 저장했어요. 아래 그림을 길게 눌러 저장해도 돼요.':`이미지를 저장했어요 (${name}). 다운로드 폴더를 확인하세요.`)}
   }catch(e){toast('이미지를 만들지 못했어요: '+e.message)}
   finally{imgBusy=false;btn.textContent='이미지로 저장'}
 }
