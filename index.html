@@ -315,7 +315,7 @@ dialog form{padding:20px}
   <form method="dialog" id="lf">
     <div class="dhead"><img id="lcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="ltitle">집중듣기</h2><p class="mute" id="linfo" style="margin:4px 0 0"></p><div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn ghost" id="lcfind" style="min-height:40px;padding:6px 12px">표지 찾기</button><label class="btn ghost" style="margin:0;min-height:40px;padding:6px 12px;color:var(--ink)">사진으로 넣기<input type="file" accept="image/*" id="lcphoto" hidden></label></div></div></div>
     <div class="cands" id="lcands" hidden></div>
-    <div id="lrecent" hidden><p class="mute" style="margin:0 0 6px;font-size:14px">최근 본 영상 (누르면 바로 골라져요)</p><div id="lrecl" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px"></div></div>
+    <div id="lrecent" hidden><p class="mute" id="lreclab" style="margin:0 0 6px;font-size:14px">최근 본 영상 (누르면 바로 골라져요)</p><div id="lrecl" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px"></div></div>
     <label>제목<input id="lt" required></label>
     <p class="mute" id="lconv" hidden style="margin:-4px 0 8px;font-size:14px"></p>
     <div class="grid2">
@@ -497,18 +497,18 @@ function openListen(r){
   $('#linfo').textContent=r.id?`이 ${K.thing} ${K.name} 총 ${pc+ltm(r)+(+r.prior||0)}회`+(+r.prior?` (이전 앱 ${r.prior}회 포함)`:''):prev.length?`이번이 ${pc+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?(k==='watch'?'처음 보는 영상이에요':'처음 듣는 책이에요'):'');
   $('#lhist').innerHTML=prev.length?prev.slice(-10).reverse().map(x=>`<div><span>${esc(x.date)} · ${fmtMin(x.minutes)}${ltm(x)>1?` · ${ltm(x)}회`:''}</span><button type="button" data-hdel="${esc(x.id)}">지우기</button></div>`).join(''):'';
   $('#ldel').hidden=!r.id;
-  const rec=k==='watch'&&!r.id?recentVideos(5):[];
+  const rec=!r.id?recentVideos(k==='watch'?5:8,k):[];$('#lreclab').textContent=k==='watch'?'최근 본 영상 (누르면 바로 골라져요)':'최근 들은 책 (누르면 바로 골라져요)';
   $('#lrecent').hidden=!rec.length;$('#lconv').hidden=true;
-  $('#lrecl').innerHTML=rec.map((x,i)=>`<button type="button" data-rv="${i}" style="flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;min-height:0;background:${bk(x)===bk(r)?'#ffe0b2':'#fff'};border:1px solid #ddd;border-radius:10px;font-size:12px;line-height:1.2">${x.cover?`<img src="${esc(x.cover)}" alt="" style="width:64px;height:90px;object-fit:cover;border-radius:6px">`:`<span style="width:64px;height:90px;display:flex;align-items:center;justify-content:center;background:#eee;border-radius:6px">🎬</span>`}<span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(videoNames(x.title).en||x.title)}</span></button>`).join('');
-  $('#lrecl').onclick=e=>{const b=e.target.closest('[data-rv]');if(!b)return;const x=rec[+b.dataset.rv];openListen({title:x.title,cover:x.cover,lang:x.lang||'en',kind:'watch'})};
+  $('#lrecl').innerHTML=rec.map((x,i)=>`<button type="button" data-rv="${i}" style="flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;min-height:0;background:${bk(x)===bk(r)?'#ffe0b2':'#fff'};border:1px solid #ddd;border-radius:10px;font-size:12px;line-height:1.2">${x.cover?`<img src="${esc(x.cover)}" alt="" style="width:64px;height:90px;object-fit:cover;border-radius:6px">`:`<span style="width:64px;height:90px;display:flex;align-items:center;justify-content:center;background:#eee;border-radius:6px">${k==="watch"?"🎬":"🎧"}</span>`}<span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(k==="watch"?(videoNames(x.title).en||x.title):x.title)}</span></button>`).join('');
+  $('#lrecl').onclick=e=>{const b=e.target.closest('[data-rv]');if(!b)return;const x=rec[+b.dataset.rv];openListen({...x,lang:x.lang||'en'})};
   if(!$('#ldlg').open)$('#ldlg').showModal();
   if(!lBase.cover&&r.title)findCover('l',true);/* 표지가 없으면 바로 찾아 둠 */
 }
-/* 최근 본 영상 (제목이 같은 건 하나로, 최근 순) */
-function recentVideos(n){
+/* 최근 본 영상·들은 책 (같은 책·영상은 하나로, 최근 순) */
+function recentVideos(n,kd='watch'){
   const seen=new Set(),out=[];
-  for(const x of [...mineK('watch')].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0))){const key=bk(x);if(seen.has(key))continue;seen.add(key);
-    const cov=x.cover||(mineK('watch').find(y=>bk(y)===key&&y.cover)||{}).cover||'';out.push({title:x.title,cover:cov,lang:x.lang});if(out.length>=n)break}
+  const all=mineK(kd);for(const x of [...all].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0))){const key=bk(x);if(seen.has(key))continue;seen.add(key);
+    const cov=x.cover||(all.find(y=>bk(y)===key&&y.cover)||{}).cover||'';const o={title:x.title,cover:cov,lang:x.lang};for(const f of ['isbn','author','publisher','level','series','category'])if(x[f])o[f]=x[f];out.push(o);if(out.length>=n)break}
   return out;
 }
 /* 한글로 넣은 영상 제목 → "영어 제목 (한글 제목)"
