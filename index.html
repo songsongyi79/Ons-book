@@ -316,6 +316,7 @@ dialog form{padding:20px}
     <div class="dhead"><img id="lcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="ltitle">집중듣기</h2><p class="mute" id="linfo" style="margin:4px 0 0"></p><div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn ghost" id="lcfind" style="min-height:40px;padding:6px 12px">표지 찾기</button><label class="btn ghost" style="margin:0;min-height:40px;padding:6px 12px;color:var(--ink)">사진으로 넣기<input type="file" accept="image/*" id="lcphoto" hidden></label></div></div></div>
     <div class="cands" id="lcands" hidden></div>
     <div id="lrecent" hidden><p class="mute" id="lreclab" style="margin:0 0 6px;font-size:14px">최근 본 영상 (누르면 바로 골라져요)</p><div id="lrecl" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px"></div></div>
+    <div id="lmulti" hidden style="margin:8px 0 12px"></div>
     <label>제목<input id="lt" required></label>
     <p class="mute" id="lconv" hidden style="margin:-4px 0 8px;font-size:14px"></p>
     <div class="grid2">
@@ -497,12 +498,42 @@ function openListen(r){
   $('#linfo').textContent=r.id?`이 ${K.thing} ${K.name} 총 ${pc+ltm(r)+(+r.prior||0)}회`+(+r.prior?` (이전 앱 ${r.prior}회 포함)`:''):prev.length?`이번이 ${pc+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?(k==='watch'?'처음 보는 영상이에요':'처음 듣는 책이에요'):'');
   $('#lhist').innerHTML=prev.length?prev.slice(-10).reverse().map(x=>`<div><span>${esc(x.date)} · ${fmtMin(x.minutes)}${ltm(x)>1?` · ${ltm(x)}회`:''}</span><button type="button" data-hdel="${esc(x.id)}">지우기</button></div>`).join(''):'';
   $('#ldel').hidden=!r.id;
-  const rec=!r.id?recentVideos(k==='watch'?5:8,k):[];$('#lreclab').textContent=k==='watch'?'최근 본 영상 (누르면 바로 골라져요)':'최근 들은 책 (누르면 바로 골라져요)';
+  if(!lKeep)lSel=[];lKeep=false;
+  const rec=!r.id?recentVideos(k==='watch'?5:8,k):[];lRec=rec;$('#lreclab').textContent=(k==='watch'?'최근 본 영상':'최근 들은 책')+' (누르면 골라져요 · 여러 개 고르면 한꺼번에 기록)';
   $('#lrecent').hidden=!rec.length;$('#lconv').hidden=true;
-  $('#lrecl').innerHTML=rec.map((x,i)=>`<button type="button" data-rv="${i}" style="flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;min-height:0;background:${bk(x)===bk(r)?'#ffe0b2':'#fff'};border:1px solid #ddd;border-radius:10px;font-size:12px;line-height:1.2">${x.cover?`<img src="${esc(x.cover)}" alt="" style="width:64px;height:90px;object-fit:cover;border-radius:6px">`:`<span style="width:64px;height:90px;display:flex;align-items:center;justify-content:center;background:#eee;border-radius:6px">${k==="watch"?"🎬":"🎧"}</span>`}<span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(k==="watch"?(videoNames(x.title).en||x.title):x.title)}</span></button>`).join('');
-  $('#lrecl').onclick=e=>{const b=e.target.closest('[data-rv]');if(!b)return;const x=rec[+b.dataset.rv];openListen({...x,lang:x.lang||'en'})};
+  $('#lrecl').innerHTML=rec.map((x,i)=>`<button type="button" data-rv="${i}" style="position:relative;flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;min-height:0;background:#fff;border:1px solid #ddd;border-radius:10px;font-size:12px;line-height:1.2"><b class="rvchk" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:var(--kid,var(--ko));color:#fff;font-size:14px;line-height:22px;display:none">✓</b>${x.cover?`<img src="${esc(x.cover)}" alt="" style="width:64px;height:90px;object-fit:cover;border-radius:6px">`:`<span style="width:64px;height:90px;display:flex;align-items:center;justify-content:center;background:#eee;border-radius:6px">${k==="watch"?"🎬":"🎧"}</span>`}<span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(k==="watch"?(videoNames(x.title).en||x.title):x.title)}</span></button>`).join('');
+  $('#lrecl').onclick=e=>{const b=e.target.closest('[data-rv]');if(!b)return;const i=+b.dataset.rv;
+    lSel=lSel.includes(i)?lSel.filter(j=>j!==i):[...lSel,i];
+    if(lSel.length>=2){setMulti(k);return}
+    lKeep=true;const keep=$('#ld').value;openListen(lSel.length?{...rec[lSel[0]],lang:rec[lSel[0]].lang||'en'}:{});if(keep)$('#ld').value=keep;markDay($('#ld'))};
+  setMulti(k);
   if(!$('#ldlg').open)$('#ldlg').showModal();
   if(!lBase.cover&&r.title)findCover('l',true);/* 표지가 없으면 바로 찾아 둠 */
+}
+/* 최근 목록에서 여러 개 고르기: 2개 이상이면 제목·시간 칸 대신 고른 것마다 시간 칸을 보여 주고 한꺼번에 저장 */
+let lSel=[],lKeep=false,lRec=[];
+function setMulti(k){
+  const on=lSel.length>=2,K=KIND[k];
+  document.querySelectorAll('#lrecl [data-rv]').forEach(b=>{const s=lSel.includes(+b.dataset.rv);b.style.background=s?'#ffe0b2':'#fff';b.style.borderColor=s?'var(--kid,var(--ko))':'#ddd';b.querySelector('.rvchk').style.display=s?'block':'none'});
+  for(const el of [$('#lt').closest('label'),$('#lmin').closest('label'),$('#llevel').closest('label'),$('#lchips'),$('#lhist'),$('#lcfind').parentElement])el.style.display=on?'none':'';
+  if(on){$('#lcov').hidden=true;$('#lcands').hidden=true;$('#lconv').hidden=true;CF.l.seq++}
+  $('#lt').required=!on;$('#lmin').required=!on;
+  const box=$('#lmulti'),old={};box.querySelectorAll('[data-mi]').forEach(i=>old[i.dataset.mi]=i.value);
+  box.hidden=!on;if(!on){box.innerHTML='';return}
+  $('#linfo').textContent=`${lSel.length}${K.unit} 골랐어요. 시간을 확인하고 저장하면 한꺼번에 기록돼요.`;
+  box.innerHTML=lSel.map(i=>{const x=lRec[i],prev=mineK(k).filter(y=>bk(y)===bk(x)),last=[...prev].sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)).pop();
+    return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">${x.cover?`<img src="${esc(x.cover)}" alt="" style="width:32px;height:44px;object-fit:cover;border-radius:4px">`:''}<div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.title)}</div><small class="mute">이번이 ${cntP(prev)+1}회째</small></div><input type="number" inputmode="numeric" min="1" data-mi="${i}" value="${esc(old[i]!=null?old[i]:(last?last.minutes:''))}" style="width:70px;flex:none"><span>분</span></div>`}).join('');
+}
+async function saveMulti(){
+  const k=LK(),date=$('#ld').value;if(!date){toast('날짜를 넣어 주세요.');return}
+  const rows=lSel.map(i=>({x:lRec[i],m:+(($('#lmulti').querySelector(`[data-mi="${i}"]`)||{}).value)||0}));
+  if(rows.some(r=>!r.m)){toast('고른 것마다 시간을 넣어 주세요.');return}
+  const now=Date.now(),memo=$('#lmemo').value.trim(),rating=$('#lr').value;
+  rows.forEach(({x,m},j)=>{const o={id:uid(),child:S.child,ts:now+j,title:x.title,date,minutes:m,rating,lang:x.lang||'en'};
+    for(const f of ['cover','isbn','author','publisher','level','series','category'])if(x[f])o[f]=x[f];
+    if(memo)o.memo=memo;if(k==='watch')o.kind='watch';S.listens.push(o)});
+  setPickDay(date);await save();$('#ldlg').close();
+  toast(`${rows.length}${KIND[k].unit} 한꺼번에 기록했어요. 모두 ${fmtMin(rows.reduce((a,r)=>a+r.m,0))}`);lSel=[];render();
 }
 /* 최근 본 영상·들은 책 (같은 책·영상은 하나로, 최근 순) */
 function recentVideos(n,kd='watch'){
@@ -538,6 +569,7 @@ async function convTitle(){
   else if(!lBase.cover)findCover('l',true);
 }
 async function submitListen(){
+  if(!lEditing&&lSel.length>=2)return saveMulti();
   const o={title:$('#lt').value.trim(),date:$('#ld').value,minutes:Math.max(0,+$('#lmin').value||0),memo:$('#lmemo').value.trim(),rating:$('#lr').value,level:$('#llevel').value.trim(),lang:lLang,...lBase};
   if(!o.title||!o.date||!o.minutes){toast('제목, 날짜, 시간을 넣어 주세요.');return}
   if(!lEditing)setPickDay(o.date);
@@ -1182,7 +1214,8 @@ function pickCover(k,i,auto){const C=CF[k],c=i<0?{cover:''}:C.list[i];C.auto=!!a
 async function findCover(k,auto){const C=CF[k],q=$(C.t).value.trim();if(!q){if(!auto)toast('제목을 먼저 넣어 주세요.');return}
   const box=$(C.box),my=++C.seq;box.hidden=false;box.innerHTML='<span class="mute">표지 찾는 중…</span>';
   const isW=k==='l'&&lBase.kind==='watch';
-  const list=isW?await searchVideos(q):await searchBooks(q,k==='f'?$('#fa').value:(lBase.author||''));if(my!==C.seq)return;C.list=list;
+  const list=isW?await searchVideos(q):await searchBooks(q,k==='f'?$('#fa').value:(lBase.author||''));if(my!==C.seq)return;
+  if(k==='l'&&lSel.length>=2){box.hidden=true;return}C.list=list;
   box.innerHTML=list.length?list.map((c,i)=>`<button type="button" data-ci="${i}" title="${esc(c.title+' / '+(c.publisher||''))}" style="width:96px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center"><img src="${esc(c.cover)}" alt="" referrerpolicy="no-referrer">${isW?'':`<small style="font-size:11px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all">${esc([c.author,c.publisher,c.year,c.pages?c.pages+'쪽':''].filter(Boolean).join(' · '))}</small>`}</button>`).join('')+'<button type="button" data-ci="-1" style="padding:0 10px">표지 없음</button>':`<span class="mute">${isW?'찾은 포스터가 없어요. 제목을 영어로 바꿔 찾거나 "사진으로 넣기"를 써 주세요.':S.kakaoKey?'찾은 표지가 없어요. 제목을 조금 바꿔서 다시 찾아보세요.':'찾은 표지가 없어요. 설정에 카카오 키를 넣으면 한글책 표지를 더 잘 찾아요.'}</span>`;
   if(list.length&&(auto||!C.get()||C.auto))pickCover(k,0,true);
   if(list.length&&auto)toast('표지를 찾아 넣었어요. 다른 표지는 아래에서 고를 수 있어요.')}
