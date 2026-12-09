@@ -324,6 +324,7 @@ dialog form{padding:20px}
     </div>
     <label><span id="lminlab">집중듣기 시간 (분)</span><input id="lmin" type="number" inputmode="numeric" min="1" required></label>
     <div class="chips" id="lchips"></div>
+    <label>평가<select id="lr"><option>아주 재미있다.</option><option selected>재미있다.</option><option>보통이다.</option><option>재미없다.</option><option>아주 재미없다.</option></select></label>
     <label>코멘트 <span class="mute">(하루 기록과 이미지에 나와요)</span><textarea id="lmemo" rows="2"></textarea></label>
     <div class="hist" id="lhist"></div>
     <div class="row" style="justify-content:space-between">
@@ -491,7 +492,7 @@ function openListen(r){
   const img=$('#lcov');img.hidden=!lBase.cover;if(lBase.cover)img.src=lBase.cover;
   $('#lcands').hidden=true;$('#lcands').innerHTML='';
   const prev=(r.title||r.isbn)?mineK(k).filter(x=>bk(x)===bk(r)&&x.id!==r.id).sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0)):[];
-  $('#lmin').value=r.id?r.minutes:(prev.length?prev[prev.length-1].minutes:'');$('#lmemo').value=r.id?(r.memo||''):'';
+  $('#lmin').value=r.id?r.minutes:(prev.length?prev[prev.length-1].minutes:'');$('#lmemo').value=r.id?(r.memo||''):'';$('#lr').value=r.id?(r.rating||'재미있다.'):((prev.filter(x=>x.rating).pop()||{}).rating||'재미있다.');
   const pc=cntP(prev);
   $('#linfo').textContent=r.id?`이 ${K.thing} ${K.name} 총 ${pc+ltm(r)+(+r.prior||0)}회`+(+r.prior?` (이전 앱 ${r.prior}회 포함)`:''):prev.length?`이번이 ${pc+1}회째 · 마지막 ${prev[prev.length-1].date}`:(r.title?(k==='watch'?'처음 보는 영상이에요':'처음 듣는 책이에요'):'');
   $('#lhist').innerHTML=prev.length?prev.slice(-10).reverse().map(x=>`<div><span>${esc(x.date)} · ${fmtMin(x.minutes)}${ltm(x)>1?` · ${ltm(x)}회`:''}</span><button type="button" data-hdel="${esc(x.id)}">지우기</button></div>`).join(''):'';
@@ -537,7 +538,7 @@ async function convTitle(){
   else if(!lBase.cover)findCover('l',true);
 }
 async function submitListen(){
-  const o={title:$('#lt').value.trim(),date:$('#ld').value,minutes:Math.max(0,+$('#lmin').value||0),memo:$('#lmemo').value.trim(),level:$('#llevel').value.trim(),lang:lLang,...lBase};
+  const o={title:$('#lt').value.trim(),date:$('#ld').value,minutes:Math.max(0,+$('#lmin').value||0),memo:$('#lmemo').value.trim(),rating:$('#lr').value,level:$('#llevel').value.trim(),lang:lLang,...lBase};
   if(!o.title||!o.date||!o.minutes){toast('제목, 날짜, 시간을 넣어 주세요.');return}
   if(!lEditing)setPickDay(o.date);
   if(lEditing)Object.assign(lEditing,o,{mt:Date.now()});else S.listens.push({id:uid(),child:S.child,ts:Date.now(),...o});
@@ -581,7 +582,7 @@ function dayModel(day){
   for(const kd of ['listen','watch']){const all=mineK(kd),ls=all.filter(x=>x.date===day).sort((a,b)=>(a.ts||0)-(b.ts||0));if(!ls.length)continue;const t=sumL(ls),seen=new Set(),cov=[];
     for(const x of ls){if(o('ocv')&&x.cover&&!seen.has(bk(x))){seen.add(bk(x));cov.push({src:x.cover,title:x.title})}}
     secs.push({name:KIND[kd].name,color:KIND[kd].col,sum:`${fmtMin(t.min)} · ${t.n}${KIND[kd].unit}`,groups:[{covers:cov,lines:ls.flatMap(x=>{const nth=cntP(all.filter(z=>bk(z)===bk(x)&&(z.date<x.date||(z.date===x.date&&(z.ts||0)<=(x.ts||0))))),t=ltm(x);
-      return withNote([{t:(x.level?'['+x.level+'] ':'')+x.title,c:'#222'},{t:t>1?` ${fmtMin(x.minutes)} · ${t}회 (${nth}회째까지)`:` ${fmtMin(x.minutes)} (${nth}회째)`,c:'#888'}],x)})}]})}
+      return withNote([{t:(x.level?'['+x.level+'] ':'')+x.title,c:'#222'},{t:t>1?` ${fmtMin(x.minutes)} · ${t}회 (${nth}회째까지)`:` ${fmtMin(x.minutes)} (${nth}회째)`,c:'#888'},...(o('ort')&&SCORE[x.rating]?[{t:` ${SCORE[x.rating]}점`,c:'#555',box:1}]:[])],x)})}]})}
   const cum=[];
   if(o('osum')&&secs.length){const ym=day.slice(0,7),yy=String(y),rr=mineT(),ll=mineL(),ww=mineK('watch'),f=(p)=>{const a=rr.filter(r=>p(r.date)),b=ll.filter(r=>p(r.date)),w=ww.filter(r=>p(r.date));const pl=l=>{const s=sumBy(ofLang(a,l));return `${LANGNAME[l]} ${num(s.pages)}쪽${s.min?'('+fmtMin(s.min)+')':''}`};return `${pl('ko')} · ${pl('en')} · 집중듣기 ${fmtMin(sumL(b).min)}`+(ww.length?` · 흘려듣기 ${fmtMin(sumL(w).min)}`:'')};
     cum.push(`${m}월 누적: `+f(x=>x.startsWith(ym)&&x<=day),`${y}년 누적: `+f(x=>x.startsWith(yy)&&x<=day))}
