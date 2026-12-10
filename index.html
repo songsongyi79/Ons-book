@@ -219,10 +219,10 @@ dialog form{padding:20px}
   </section>
 
   <section id="v-list" hidden>
+    <div class="seg2" id="listseg" style="margin-top:0;background:var(--card)"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button><button type="button" data-v="listen">집중듣기</button><button type="button" data-v="watch">흘려듣기</button></div>
     <div class="card">
       <div class="row">
         <input id="q" placeholder="제목, 지은이, 출판사 검색" style="flex:2 1 200px">
-        <select id="flang" style="flex:1 1 100px"><option value="">전체</option><option value="ko">한글책</option><option value="en">영어책</option></select>
         <select id="fyear" style="flex:1 1 100px"></select>
       </div>
       <p class="mute" id="lcount" style="margin:10px 0 0"></p>
@@ -825,11 +825,20 @@ function renderStats(){
 }
 
 /* ---------- 목록 ---------- */
-let listN=100;
+let listN=100,listKind='ko';try{listKind=localStorage.getItem('listKind')||'ko'}catch(e){}
 function renderList(){
   const ys=years(),fy=$('#fyear').value;
   $('#fyear').innerHTML='<option value="">모든 연도</option>'+ys.map(y=>`<option${y===fy?' selected':''}>${y}</option>`).join('');
-  const q=$('#q').value.trim().toLowerCase(),lg=$('#flang').value;
+  /* 목록은 한글책·영어책·집중듣기·흘려듣기 따로 */
+  document.querySelectorAll('#listseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===listKind));
+  const q=$('#q').value.trim().toLowerCase(),lg=listKind;
+  if(lg==='listen'||lg==='watch'){
+    const K=KIND[lg];$('#q').placeholder='제목 검색';
+    const ls=mineK(lg).filter(r=>(!fy||r.date.startsWith(fy))&&(!q||[r.title,r.author,r.series].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+    const t=sumL(ls);$('#lcount').textContent=`${K.name} ${num(ls.length)}번 기록 · ${fmtMin(t.min)} · ${num(t.n)}${K.unit}`;
+    $('#list').innerHTML=ls.slice(0,listN).map(x=>`<div class="book" data-lid="${esc(x.id)}">${cover(x)}<div><div class="t">${x.level?`<span class="tag">${esc(x.level)}</span>`:''}${esc(x.title)}</div><div class="s">${esc(x.date)}${x.rating?' · '+esc(x.rating):''}</div></div><div class="p">${+x.minutes?fmtMin(x.minutes):''}${ltm(x)>1?` <span class="tag">${ltm(x)}회</span>`:''}</div></div>`).join('')||'<p class="mute">기록이 없어요.</p>';
+    $('#more').hidden=ls.length<=listN;return}
+  $('#q').placeholder='제목, 지은이, 출판사 검색';
   const rs=mine().filter(r=>(!lg||r.lang===lg)&&(!fy||r.date.startsWith(fy))&&(!q||[r.title,r.author,r.publisher,r.series].join(' ').toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
   const part=l=>{const s=sumBy(ofLang(rs,l));return `${LANGNAME[l]} ${num(s.n)}권 ${num(s.pages)}쪽`};
   $('#lcount').textContent=lg?part(lg):`${part('ko')} · ${part('en')}`;
@@ -1311,7 +1320,9 @@ $('#fcancel').onclick=()=>$('#dlg').close();
 $('#fdel').onclick=async()=>{if(!editing||!confirm(`"${editing.title}" 기록을 지울까요?`))return;markDel(editing.id);S.records=S.records.filter(r=>r!==editing);await save();$('#dlg').close();toast('지웠어요.');render()};
 $('#year').onchange=e=>{statYear=e.target.value;renderStats()};
 let qt;$('#q').oninput=()=>{clearTimeout(qt);qt=setTimeout(()=>{listN=100;renderList()},200)};
-$('#flang').onchange=$('#fyear').onchange=()=>{listN=100;renderList()};
+$('#fyear').onchange=()=>{listN=100;renderList()};
+$('#listseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;listKind=b.dataset.v;try{localStorage.setItem('listKind',listKind)}catch(x){}listN=100;renderList()};
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-lid]');if(!b)return;e.stopPropagation();const x=S.listens.find(z=>z.id===b.dataset.lid);if(x)openListen(x)});
 $('#more').onclick=()=>{listN+=200;renderList()};
 $('#kidform').onsubmit=async e=>{e.preventDefault();const n=$('#kidname').value.trim();if(!n||S.children.includes(n))return;S.children.push(n);S.kmt['kid|'+n]=Date.now();S.child=n;$('#kidname').value='';await save();render()};
 $('#kidlist').onclick=async e=>{const r=e.target.closest('[data-ren]'),d=e.target.closest('[data-delkid]');
