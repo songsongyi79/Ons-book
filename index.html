@@ -288,7 +288,7 @@ dialog form{padding:20px}
 
 <dialog id="dlg">
   <form method="dialog" id="bf">
-    <div class="dhead"><img id="fcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="dtitle">책 기록</h2><p class="mute" id="dinfo" style="margin:4px 0 0"></p><div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn ghost" id="fcfind" style="min-height:40px;padding:6px 12px">표지 찾기</button><button type="button" class="btn ghost" id="fqr" style="min-height:40px;padding:6px 12px">QR 만들기</button></div></div></div>
+    <div class="dhead"><img id="fcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="dtitle">책 기록</h2><p class="mute" id="dinfo" style="margin:4px 0 0"></p><div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn ghost" id="fcfind" style="min-height:40px;padding:6px 12px">표지 찾기</button><label class="btn ghost" style="margin:0;min-height:40px;padding:6px 12px;color:var(--ink)">사진으로 넣기<input type="file" accept="image/*" id="fcphoto" hidden></label></div></div></div>
     <div class="cands" id="fcands" hidden></div>
     <div class="seg2" id="flangseg"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button></div>
     <label>제목<input id="ft" required></label>
@@ -1256,7 +1256,7 @@ function dmSave(){const day=$('#dday').value;if(!day)return;const v={ko:Math.max
   setKV('dmin',dmKey(day),v.ko||v.en?v:undefined);clearTimeout(dmT);dmT=setTimeout(async()=>{await save();dayText();if(tab==='add'){const d=new Date(),ym=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;if(day.startsWith(ym))renderAdd()}},600)}
 for(const l of ['ko','en']){const el=$('#dm'+l);el.onfocus=()=>{dmLast=l};el.oninput=()=>{dmLast=l;dmSave()}}
 $('#dmchips').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const el=$('#dm'+dmLast);el.value=+b.dataset.m?(+el.value||0)+(+b.dataset.m):'';dmSave()};
-$('#fqr').onclick=makeQr;$('#qsave').onclick=saveQr;$('#qclose').onclick=()=>$('#qdlg').close();
+$('#fcphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{fCover=await photoToCover(f);const img=$('#fcov');img.src=fCover;img.hidden=false;CF.f.seq++;$('#fcands').hidden=true;toast('사진을 표지로 넣었어요.')}catch(x){toast(x.message)}};$('#qsave').onclick=saveQr;$('#qclose').onclick=()=>$('#qdlg').close();
 $('#gconn').onclick=async()=>{S.gcid=$('#gcid').value.trim();if(!/\.apps\.googleusercontent\.com$/.test(S.gcid)){toast('클라이언트 ID는 ".apps.googleusercontent.com"으로 끝나요.');return}await saveLocal();await syncNow(true,true)};
 $('#gsync').onclick=()=>syncNow(true);$('#gbarbtn').onclick=()=>syncNow(true);
 $('#goff').onclick=async()=>{if(!confirm('구글 드라이브 연동을 끊을까요? 이 기기의 기록은 그대로 남아요.'))return;try{if(gTok&&window.google)google.accounts.oauth2.revoke(gTok,()=>{})}catch(e){}gTok='';gExp=0;try{sessionStorage.removeItem('gtok')}catch(e){}S.gOn=false;await saveLocal();renderSet();renderGbar();toast('연동을 끊었어요.')};
