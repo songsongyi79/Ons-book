@@ -335,7 +335,9 @@ dialog form{padding:20px}
 </dialog>
 <dialog id="sdlg">
   <form method="dialog" id="sf">
-    <div class="dhead"><img id="scov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="stitle">우리집 책장</h2><p class="mute" id="sinfo" style="margin:4px 0 0"></p><div class="row" style="gap:6px;margin-top:8px"><label class="btn ghost" style="margin:0;min-height:40px;padding:6px 12px;color:var(--ink)">표지 사진 넣기<input type="file" accept="image/*" id="scphoto" hidden></label></div></div></div>
+    <div class="dhead"><img id="scov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="stitle">우리집 책장</h2><p class="mute" id="sinfo" style="margin:4px 0 0"></p><div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn ghost" id="scfind" style="min-height:40px;padding:6px 12px">책 정보 찾기</button><label class="btn ghost" style="margin:0;min-height:40px;padding:6px 12px;color:var(--ink)">사진으로 넣기<input type="file" accept="image/*" id="scphoto" hidden></label></div></div></div>
+    <div class="cands" id="scands" hidden></div>
+    <p class="mute" id="shint" style="margin:0 0 8px;font-size:14px">제목(과 지은이)을 넣으면 책 정보를 찾아 보여 줘요. 맞는 표지를 누르면 지은이·출판사·쪽수가 채워져요. 바코드가 있으면 책장 화면의 "바코드로 확인"으로 찍어도 돼요.</p>
     <div class="seg2" id="slangseg"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button></div>
     <label>제목<input id="st" required autocomplete="off"></label>
     <div class="grid2">
@@ -913,7 +915,9 @@ function openShelf(x){
   setSLang(x.lang||(x.title&&!hasHangul(x.title)?'en':'ko'));
   $('#st').value=x.title||'';$('#ss').value=x.series||'';$('#sa').value=x.author||'';$('#sp').value=x.publisher||'';$('#spg').value=x.pages||'';$('#sl').value=x.level||'';$('#sau').checked=!!x.audio;
   $('#sinfo').textContent=sIsbn?'ISBN '+sIsbn:'';$('#sdel').hidden=!sEditing;
+  CF.s.seq++;CF.s.auto=false;$('#scands').hidden=true;$('#scands').innerHTML='';$('#shint').hidden=!!sEditing;
   $('#sdlg').showModal();
+  if(!sEditing&&x.title&&!sCover)findCover('s',true);/* 제목이 있으면 바로 찾아 둠 */
 }
 async function saveShelf(){
   const o={title:$('#st').value.trim(),lang:sLang,series:$('#ss').value.trim(),author:$('#sa').value.trim(),publisher:$('#sp').value.trim(),pages:+$('#spg').value||'',level:$('#sl').value.trim(),audio:$('#sau').checked,cover:sCover,isbn:sIsbn};
@@ -1420,18 +1424,21 @@ $('#bf').onsubmit=e=>{e.preventDefault();submitForm()};
 /* 표지 찾기: 책 기록(f)과 집중듣기(l) 공용. 제목을 넣고 나면 자동으로 찾아 첫 번째 표지를 넣어 둔다 */
 const CF={
   f:{t:'#ft',box:'#fcands',img:'#fcov',list:[],seq:0,get:()=>fCover,set:(c,all)=>{fCover=c.cover||'';const f=$('#bf');if(c.isbn&&(all||!f.dataset.isbn))f.dataset.isbn=c.isbn;if(c.author&&(all||!$('#fa').value))$('#fa').value=c.author;if(c.publisher&&(all||!$('#fp').value))$('#fp').value=c.publisher;if(+c.pages&&(all||!$('#fpg').value))$('#fpg').value=+c.pages;if(all)toast('고른 책의 정보(지은이·출판사·쪽수)를 넣었어요.')}},
-  l:{t:'#lt',box:'#lcands',img:'#lcov',list:[],seq:0,get:()=>lBase.cover,set:c=>{lBase.cover=c.cover||'';if(c.isbn&&!lBase.isbn)lBase.isbn=c.isbn;if(c.author&&!lBase.author)lBase.author=c.author;if(c.publisher&&!lBase.publisher)lBase.publisher=c.publisher}}};
+  l:{t:'#lt',box:'#lcands',img:'#lcov',list:[],seq:0,get:()=>lBase.cover,set:c=>{lBase.cover=c.cover||'';if(c.isbn&&!lBase.isbn)lBase.isbn=c.isbn;if(c.author&&!lBase.author)lBase.author=c.author;if(c.publisher&&!lBase.publisher)lBase.publisher=c.publisher}},
+  /* 우리집 책장 추가 창: 책 읽기 입력과 같은 방식으로 책 정보 찾기 */
+  s:{t:'#st',box:'#scands',img:'#scov',list:[],seq:0,get:()=>sCover,set:(c,all)=>{sCover=c.cover||'';if(c.isbn&&(all||!sIsbn)){sIsbn=c.isbn;$('#sinfo').textContent='ISBN '+sIsbn}if(c.author&&(all||!$('#sa').value))$('#sa').value=c.author;if(c.publisher&&(all||!$('#sp').value))$('#sp').value=c.publisher;if(+c.pages&&(all||!$('#spg').value))$('#spg').value=+c.pages;if(c.series&&(all||!$('#ss').value))$('#ss').value=c.series;if(all)toast('고른 책의 정보(지은이·출판사·쪽수)를 넣었어요.')}}};
 function pickCover(k,i,auto){const C=CF[k],c=i<0?{cover:''}:C.list[i];C.auto=!!auto;C.set(c,!auto&&i>=0);const img=$(C.img);img.hidden=!C.get();if(C.get())img.src=C.get();
   $(C.box).querySelectorAll('button').forEach(x=>x.style.borderColor=+x.dataset.ci===i?'var(--acc)':'')}
 async function findCover(k,auto){const C=CF[k],q=$(C.t).value.trim();if(!q){if(!auto)toast('제목을 먼저 넣어 주세요.');return}
   const box=$(C.box),my=++C.seq;box.hidden=false;box.innerHTML='<span class="mute">표지 찾는 중…</span>';
   const isW=k==='l'&&lBase.kind==='watch';
-  const list=isW?await searchVideos(q):await searchBooks(q,k==='f'?$('#fa').value:(lBase.author||''));if(my!==C.seq)return;
+  const list=isW?await searchVideos(q):await searchBooks(q,k==='f'?$('#fa').value:k==='s'?$('#sa').value:(lBase.author||''));if(my!==C.seq)return;
   if(k==='l'&&lSel.length>=2){box.hidden=true;return}C.list=list;
   box.innerHTML=list.length?list.map((c,i)=>`<button type="button" data-ci="${i}" title="${esc(c.title+' / '+(c.publisher||''))}" style="width:96px;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center"><img src="${esc(c.cover)}" alt="" referrerpolicy="no-referrer">${isW?'':`<small style="font-size:11px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all">${esc([c.author,c.publisher,c.year,c.pages?c.pages+'쪽':''].filter(Boolean).join(' · '))}</small>`}</button>`).join('')+'<button type="button" data-ci="-1" style="padding:0 10px">표지 없음</button>':`<span class="mute">${isW?'찾은 포스터가 없어요. 제목을 영어로 바꿔 찾거나 "사진으로 넣기"를 써 주세요.':S.kakaoKey?'찾은 표지가 없어요. 제목을 조금 바꿔서 다시 찾아보세요.':'찾은 표지가 없어요. 설정에 카카오 키를 넣으면 한글책 표지를 더 잘 찾아요.'}</span>`;
   if(list.length&&(auto||!C.get()||C.auto))pickCover(k,0,true);
   if(list.length&&auto)toast('표지를 찾아 넣었어요. 다른 표지는 아래에서 고를 수 있어요.')}
-for(const k of ['f','l']){const C=CF[k];
+$('#scfind').onclick=()=>findCover('s',false);$('#sa').addEventListener('change',()=>{if($('#st').value.trim().length>=2&&$('#sa').value.trim()&&(!sCover||CF.s.auto))findCover('s',false)});
+for(const k of ['f','l','s']){const C=CF[k];
   $(C.t).addEventListener('change',()=>{if(!C.get()&&$(C.t).value.trim().length>=2)findCover(k,true)});
   $(C.box).onclick=e=>{const b=e.target.closest('[data-ci]');if(b)pickCover(k,+b.dataset.ci)}}
 $('#fcfind').onclick=()=>findCover('f',false);$('#fa').addEventListener('change',()=>{if($('#ft').value.trim().length>=2&&$('#fa').value.trim()&&(!fCover||CF.f.auto))findCover('f',false)});$('#lcfind').onclick=()=>findCover('l',false);$('#lt').addEventListener('change',convTitle);
@@ -1455,7 +1462,7 @@ $('#shfile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)impor
 $('#slangseg').onclick=e=>{const b=e.target.closest('button');if(b)setSLang(b.dataset.v)};
 $('#sf').onsubmit=e=>{e.preventDefault();saveShelf()};$('#scancel').onclick=()=>$('#sdlg').close();
 $('#sdel').onclick=async()=>{if(!sEditing||!confirm(`"${sEditing.title}" 을(를) 책장에서 뺄까요?`))return;markDel(sEditing.id);S.shelf=S.shelf.filter(x=>x!==sEditing);await save();$('#sdlg').close();toast('책장에서 뺐어요.');renderList()};
-$('#scphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{sCover=await photoToCover(f);const img=$('#scov');img.src=sCover;img.hidden=false}catch(x){toast(x.message)}};
+$('#scphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{sCover=await photoToCover(f);const img=$('#scov');img.src=sCover;img.hidden=false;CF.s.seq++;$('#scands').hidden=true}catch(x){toast(x.message)}};
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-lid]');if(!b)return;e.stopPropagation();const x=S.listens.find(z=>z.id===b.dataset.lid);if(x)openListen(x)});
 $('#more').onclick=()=>{listN+=200;renderList()};
 $('#kidform').onsubmit=async e=>{e.preventDefault();const n=$('#kidname').value.trim();if(!n||S.children.includes(n))return;S.children.push(n);S.kmt['kid|'+n]=Date.now();S.child=n;$('#kidname').value='';await save();render()};
