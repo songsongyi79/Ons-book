@@ -978,7 +978,7 @@ function rangeHint(r){
   const parts=r.title?openParts({...r,date:r.date||pickDay()},r.id):[],last=parts[parts.length-1];
   $('#fpf').placeholder=last&&+last.pt?String(+last.pt+1):'처음';
   const sum=parts.reduce((a,x)=>a+(+x.rp||0),0);
-  $('#frng').textContent=parts.length?`이 책을 ${parts.length}번 나눠 읽었어요 (${num(sum)}쪽). 다 읽어서 비워 두고 저장하면 1권으로 치고, 쪽수는 남은 쪽만 더해요.`:'쪽을 넣으면 "읽는 중"으로, 비워 두면 다 읽은 1권으로 기록돼요.';
+  $('#frng').textContent=parts.length?`이 책을 ${parts.length}번 나눠 읽었어요 (${num(sum)}쪽). 다 읽어서 비워 두고 저장하면 1권으로 치고, 쪽수는 남은 쪽만 더해요.`:'쪽을 넣으면 "읽는 중"으로, 비워 두거나 끝 쪽까지 읽었으면 다 읽은 1권으로 기록돼요. (끝 칸을 비우면 책 끝까지)';
 }
 function setLang(v){fLang=v;document.querySelectorAll('#flangseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 function openForm(r){
@@ -1060,10 +1060,13 @@ async function submitForm(){
   if(!o.title||!o.date)return;
   let pf=$('#fpf').value.trim(),pt=$('#fpt').value.trim();
   if(pt&&!pf)pf=$('#fpf').placeholder&&/^\d+$/.test($('#fpf').placeholder)?$('#fpf').placeholder:'1';
+  if(pf&&!pt&&o.pages)pt=String(o.pages);/* 끝 쪽을 비우면 책 끝까지 */
   if(pf&&!pt){toast('끝 쪽도 넣어 주세요.');$('#fpt').focus();return}
   let note='';
   if(pf){pf=+pf;pt=+pt;if(!(pf>=1&&pt>=pf)){toast('쪽 범위를 확인해 주세요. (예: 1 ~ 40)');return}
-    Object.assign(o,{times:0,pf,pt,rp:pt-pf+1});note=`${pf}~${pt}쪽 (${pt-pf+1}쪽) 읽는 중`}
+    /* 끝 쪽이 책의 마지막 쪽이면 다 읽은 1권 (쪽수는 오늘 읽은 범위만) */
+    if(o.pages&&pt>=o.pages){pt=Math.max(pf,Math.min(pt,o.pages));Object.assign(o,{times:fTimes>0?fTimes:1,pf,pt,rp:pt-pf+1});note=`${pf}~${pt}쪽 (${pt-pf+1}쪽) · 다 읽었어요! 1권`}
+    else{Object.assign(o,{times:0,pf,pt,rp:pt-pf+1});note=`${pf}~${pt}쪽 (${pt-pf+1}쪽) 읽는 중`}}
   else{const parts=openParts(o,editing&&editing.id),sum=parts.reduce((a,x)=>a+(+x.rp||0),0);
     Object.assign(o,{times:fTimes>0?fTimes:1,pf:'',pt:'',rp:parts.length&&o.pages?Math.max(0,o.pages-sum):''});
     note=parts.length&&o.pages?`다 읽었어요! 1권 · 남은 ${num(o.rp)}쪽`:`${num(o.pages)}쪽`}
