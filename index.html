@@ -312,14 +312,16 @@ dialog form{padding:20px}
     <div class="dhead"><img id="fcov" alt="" hidden><div style="flex:1"><h2 style="font-size:22px" id="dtitle">책 기록</h2><p class="mute" id="dinfo" style="margin:4px 0 0"></p><div class="row" style="gap:6px;margin-top:8px"><button type="button" class="btn ghost" id="fcfind" style="min-height:40px;padding:6px 12px">표지 찾기</button><label class="btn ghost" style="margin:0;min-height:40px;padding:6px 12px;color:var(--ink)">사진으로 넣기<input type="file" accept="image/*" id="fcphoto" hidden></label></div></div></div>
     <div class="cands" id="fcands" hidden></div>
     <div class="seg2" id="flangseg"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button></div>
+    <div class="seg2" id="fmodeseg" style="margin-top:-4px"><button type="button" data-v="one">한 권</button><button type="button" data-v="series">시리즈 통째로</button></div>
     <div id="frecent" hidden style="margin:0 0 10px"><p class="mute" style="margin:0 0 6px;font-size:14px">최근 읽은 책 (누르면 골라져요 · 여러 권 고르면 한꺼번에 기록)</p><div id="frecl" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px"></div></div>
     <div id="fmulti" hidden style="margin:0 0 12px"></div>
-    <label>제목<input id="ft" required autocomplete="off"></label>
+    <label><span id="ftl">제목</span><input id="ft" required autocomplete="off"></label>
     <div id="fsug" hidden style="margin:-6px 0 12px;border:1px solid var(--line);border-radius:10px;overflow:hidden"></div>
     <div class="grid2">
       <label>지은이<input id="fa"></label>
       <label>출판사<input id="fp"></label>
-      <label>쪽수<input id="fpg" type="number" inputmode="numeric" min="0" required></label>
+      <label id="fvolw" style="display:none">읽은 권수<input id="fvol" type="number" inputmode="numeric" min="1" placeholder="예: 12"></label>
+      <label><span id="fpgl">쪽수</span><input id="fpg" type="number" inputmode="numeric" min="0" required></label>
       <label>읽은 쪽 <span class="mute">(다 읽었으면 비워 두기)</span><span style="display:flex;align-items:center;gap:6px"><input id="fpf" type="number" inputmode="numeric" min="1" placeholder="처음" style="min-width:0"><b>~</b><input id="fpt" type="number" inputmode="numeric" min="1" placeholder="끝" style="min-width:0"></span></label>
       <label>읽은 날짜<input id="fd" type="date" required></label>
     </div>
@@ -461,9 +463,11 @@ function setPickDay(d){if(d)localStorage.setItem('pickDay',JSON.stringify({d,on:
 function markDay(el){el.classList.toggle('notday',!!el.value&&el.value!==today());el.title=el.classList.contains('notday')?'오늘이 아닌 날짜예요':''}
 
 function cover(r){return r.cover?`<img class="cov" src="${esc(r.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="cov ${r.lang==='en'?'en':''}">${esc((r.title||'?').trim().charAt(0))}</div>`}
-function bookRow(r){return `<div class="book" data-id="${esc(r.id)}">${cover(r)}<div><div class="t">${r.level?`<span class="tag">${esc(r.level)}</span>`:''}${esc(r.title)}</div><div class="s">${esc([r.author,r.publisher].filter(Boolean).join(' · '))}</div></div><div class="p">${num(r.pages)}쪽${+r.minutes?` · ${fmtMin(r.minutes)}`:''}${tm(r)===0?` <span class="tag">${r.pf?esc(r.pf+'~'+r.pt+'쪽 '):''}읽는 중</span>`:tm(r)!==1?` <span class="tag">${num(tm(r))}회</span>`:''}<small>${esc(r.date)}</small></div></div>`}
+function bookRow(r){return `<div class="book" data-id="${esc(r.id)}">${cover(r)}<div><div class="t">${r.level?`<span class="tag">${esc(r.level)}</span>`:''}${esc(r.title)}</div><div class="s">${esc([r.author,r.publisher].filter(Boolean).join(' · '))}</div></div><div class="p">${+r.vol?`<span class="tag">시리즈 ${num(r.vol)}권</span> `:''}${num(r.pages)}쪽${+r.minutes?` · ${fmtMin(r.minutes)}`:''}${tm(r)===0?` <span class="tag">${r.pf?esc(r.pf+'~'+r.pt+'쪽 '):''}읽는 중</span>`:tm(r)!==1?` <span class="tag">${num(tm(r))}회</span>`:''}<small>${esc(r.date)}</small></div></div>`}
 
-function sumBy(rs){let pages=0,reads=0,n=0,min=0;for(const r of rs){min+=+r.minutes||0;const t=tm(r);if(t<=0){pages+=+r.rp||0;continue}n++;reads+=t;pages+=(r.rp!=null&&r.rp!==''?+r.rp:(+r.pages||0))*(S.countMode==='times'?t:1)}return{pages,n,reads,min}}
+/* 시리즈 통째로 기록: vol = 그 시리즈에서 읽은 권수 (쪽수는 모두 합친 쪽) */
+const vols=r=>+r.vol>0?+r.vol:1;
+function sumBy(rs){let pages=0,reads=0,n=0,min=0;for(const r of rs){min+=+r.minutes||0;const t=tm(r);if(t<=0){pages+=+r.rp||0;continue}const v=vols(r);n+=v;reads+=t*v;pages+=(r.rp!=null&&r.rp!==''?+r.rp:(+r.pages||0))*(S.countMode==='times'?t:1)}return{pages,n,reads,min}}
 function renderMode(){
   document.querySelectorAll('#modeseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===mode));
   $('#scan').textContent=mode==='listen'?'바코드 찍기 (집중듣기)':'바코드 찍기';
@@ -650,7 +654,8 @@ function dayModel(day){
   const o=id=>$('#'+id).checked,withNote=(L,r)=>o('onote')?[L,...noteLines(r.memo)]:[L],[y,m,d]=day.split('-').map(Number),wd='일월화수목금토'[new Date(y,m-1,d).getDay()];
   const rs=dayList(day),ls=mineL().filter(x=>x.date===day).sort((a,b)=>(a.ts||0)-(b.ts||0)),secs=[];
   const lineOf=r=>{const t=tm(r),L=[{t:(r.level?'['+r.level+'] ':'')+r.title,c:'#222'}];
-    if(o('osr')&&r.series)L.push({t:` (${r.series})`,c:'#888'});
+    if(+r.vol)L.push({t:` (시리즈 ${num(r.vol)}권 · ${num(r.pages)}쪽)`,c:'#888'});
+    else if(o('osr')&&r.series)L.push({t:` (${r.series})`,c:'#888'});
     if(o('oau')){const ap=[r.author,r.publisher].filter(Boolean).join(' / ');if(ap)L.push({t:` - ${ap}`,c:'#888'})}
     if(t===0)L.push({t:r.pf?` (${r.pf}~${r.pt}쪽 읽는 중)`:` (읽는 중, ${num(r.pages)}쪽)`,c:'#888'});else if(t>1)L.push({t:` (${t}회)`,c:'#888'});
     if(+r.minutes)L.push({t:` ${fmtMin(r.minutes)}`,c:'#888'});
@@ -1103,6 +1108,17 @@ function rangeHint(r){
   const sum=parts.reduce((a,x)=>a+(+x.rp||0),0);
   $('#frng').textContent=parts.length?`이 책을 ${parts.length}번 나눠 읽었어요 (${num(sum)}쪽). 다 읽어서 비워 두고 저장하면 1권으로 치고, 쪽수는 남은 쪽만 더해요.`:'쪽을 넣으면 "읽는 중"으로, 비워 두거나 끝 쪽까지 읽었으면 다 읽은 1권으로 기록돼요. (끝 칸을 비우면 책 끝까지)';
 }
+/* 한 권 / 시리즈 통째로: 시리즈는 이름·대표 표지·읽은 권수·모두 합친 쪽수만 넣음 */
+let fMode='one';
+function seriesHide(){const on=fMode==='series';for(const el of [$('#fpf').closest('label'),$('#frng'),$('#fs').closest('label')])el.style.display=on?'none':'';if(on)$('#frecent').hidden=true}
+function setFMode(v){fMode=v;const on=v==='series';
+  document.querySelectorAll('#fmodeseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  $('#ftl').textContent=on?'시리즈 이름':'제목';$('#fpgl').textContent=on?'모두 합친 쪽수':'쪽수';
+  $('#ft').placeholder=on?'예: Fly Guy, Oxford Reading Tree 3단계':'';
+  $('#fvolw').style.display=on?'':'none';$('#fvol').required=on;
+  if(!on)$('#frecent').hidden=!fRec.length;seriesHide();
+  if(on&&!editing)$('#dinfo').textContent='시리즈 이름을 넣고 "표지 찾기"로 대표 표지를 고른 뒤, 읽은 권수와 모두 합친 쪽수를 넣어요.';
+  else if(!on&&!editing&&/^시리즈 이름을/.test($('#dinfo').textContent))$('#dinfo').textContent=''}
 function setLang(v){fLang=v;document.querySelectorAll('#flangseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))}
 function openForm(r){
   editing=r.id?r:null;fCover=r.cover||'';
@@ -1117,11 +1133,12 @@ function openForm(r){
   $('#fd').value=r.date||pickDay();markDay($('#fd'));const fo=$('#fminold');fo.hidden=!(r.id&&+r.minutes);fo.textContent=r.id&&+r.minutes?`이 책에 따로 넣어 둔 읽은 시간 ${fmtMin(r.minutes)}은 그대로 통계에 들어가요. 이제 읽은 시간은 "하루 기록"에서 하루에 한 번만 넣어요.`:'';$('#fr').value=r.rating||'재미있다.';$('#fc').value=r.category||'';$('#fs').value=r.series||'';$('#fl').value=r.level||'';$('#fo').checked=!!r.owned;$('#fm').value=r.memo||'';
   $('#bf').dataset.isbn=r.isbn||'';$('#fdel').hidden=!r.id;
   if(!r.id&&r.title&&shelfMatch(r.title,r.isbn).length)$('#fo').checked=true;/* 책장에 있는 책이면 자동 체크 */
-  fSel=[];fShowRec=!r.id&&!r.title;$('#fsug').hidden=true;renderFRecent();
+  $('#fvol').value=+r.vol?r.vol:'';
+  fSel=[];fShowRec=!r.id&&!r.title;$('#fsug').hidden=true;renderFRecent();setFMode(+r.vol?'series':'one');
   $('#dlg').showModal();
 }
 /* 전에 넣은 책 목록 (같은 책은 하나로, 최근 순). 표지·쪽수 등은 그 책의 가장 최근 기록에서, 없으면 예전 기록에서 */
-const KB_F=['cover','isbn','author','publisher','pages','series','level','category'];
+const KB_F=['cover','isbn','author','publisher','pages','series','level','category','vol'];
 function knownBooks(lang){
   const m=new Map();
   for(const x of [...mine()].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0))){
@@ -1135,6 +1152,7 @@ function fillKnown(o){
   fCover=o.cover||'';const img=$('#fcov');img.hidden=!fCover;if(fCover)img.src=fCover;CF.f.seq++;$('#fcands').hidden=true;
   $('#ft').value=o.title||'';$('#fa').value=o.author||'';$('#fp').value=o.publisher||'';$('#fpg').value=o.pages||'';$('#fs').value=o.series||'';$('#fl').value=o.level||'';$('#fc').value=o.category||'';$('#fo').checked=!!o.owned||(!!o.title&&shelfMatch(o.title,o.isbn).length>0);$('#bf').dataset.isbn=o.isbn||'';
   if(o.lang)setLang(o.lang);
+  if(+o.vol){$('#fvol').value=o.vol;if(fMode!=='series')setFMode('series')}
   const n=o.title?mine().filter(x=>bk(x)===bk(o)).length:0;$('#dinfo').textContent=[o.isbn?'ISBN '+o.isbn:'',n?`전에 ${n}번 기록한 책이에요`:''].filter(Boolean).join(' · ');
   $('#fsug').hidden=true;rangeHint({title:o.title||'',isbn:o.isbn,date:$('#fd').value});
 }
@@ -1149,7 +1167,7 @@ function fSuggest(){
 let fSug=[],fSel=[],fRec=[],fShowRec=false;
 /* 최근 읽은 책: 하나 고르면 칸이 채워지고, 여러 권 고르면 쪽수만 확인하고 한꺼번에 저장 */
 function renderFRecent(){
-  const box=$('#frecent');fRec=fShowRec?knownBooks(fLang).slice(0,12):[];box.hidden=!fRec.length;
+  const box=$('#frecent');fRec=fShowRec?knownBooks(fLang).slice(0,12):[];box.hidden=!fRec.length||fMode==='series';
   $('#frecl').innerHTML=fRec.map((x,i)=>`<button type="button" data-fr="${i}" style="position:relative;flex:0 0 76px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;min-height:0;background:#fff;border:1px solid #ddd;border-radius:10px;font-size:12px;line-height:1.2"><b class="rvchk" style="position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:var(--kid,var(--ko));color:#fff;font-size:14px;line-height:22px;display:none">✓</b>${x.cover?`<img src="${esc(x.cover)}" alt="" style="width:64px;height:90px;object-fit:cover;border-radius:6px">`:'<span style="width:64px;height:90px;display:flex;align-items:center;justify-content:center;background:#eee;border-radius:6px">📖</span>'}<span style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(x.title)}</span></button>`).join('');
   fMulti();
 }
@@ -1160,7 +1178,7 @@ function fMulti(){
   if(on){$('#fcov').hidden=true;$('#fcands').hidden=true;$('#fsug').hidden=true;CF.f.seq++}
   $('#ft').required=!on;$('#fpg').required=!on;
   const box=$('#fmulti'),old={};box.querySelectorAll('[data-fpi]').forEach(i=>old[i.dataset.fpi]=i.value);
-  box.hidden=!on;if(!on){box.innerHTML='';return}
+  box.hidden=!on;if(!on){box.innerHTML='';seriesHide();return}
   $('#dinfo').textContent=`${fSel.length}권 골랐어요. 쪽수를 확인하고 저장하면 다 읽은 책으로 한꺼번에 기록돼요.`;
   box.innerHTML=fSel.map(i=>{const x=fRec[i],n=mine().filter(y=>bk(y)===bk(x)).length;
     return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">${x.cover?`<img src="${esc(x.cover)}" alt="" style="width:32px;height:44px;object-fit:cover;border-radius:4px">`:''}<div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.title)}</div><small class="mute">전에 ${n}번 기록</small></div><input type="number" inputmode="numeric" min="1" data-fpi="${i}" value="${esc(old[i]!=null?old[i]:(x.pages||''))}" style="width:70px;flex:none"><span>쪽</span></div>`}).join('');
@@ -1171,7 +1189,7 @@ async function saveFMulti(){
   if(rows.some(r=>!r.p)){toast('고른 책마다 쪽수를 넣어 주세요.');return}
   const now=Date.now(),rating=$('#fr').value,memo=$('#fm').value.trim();
   rows.forEach(({x,p},j)=>{const o={id:uid(),child:S.child,ts:now+j,title:x.title,date,pages:p,rating,lang:x.lang||fLang,times:1,pf:'',pt:''};
-    for(const f of ['cover','isbn','author','publisher','series','level','category'])if(x[f])o[f]=x[f];if(x.owned)o.owned=true;
+    for(const f of ['cover','isbn','author','publisher','series','level','category','vol'])if(x[f])o[f]=x[f];if(x.owned)o.owned=true;
     const parts=openParts(o),sum=parts.reduce((a,y)=>a+(+y.rp||0),0);o.rp=parts.length?Math.max(0,p-sum):'';
     if(memo&&j===0)o.memo=memo;/* 코멘트는 첫 책에만 (하루 기록에 여러 번 나오지 않게) */
     S.records.push(o)});
@@ -1182,6 +1200,14 @@ async function submitForm(){
   if(!editing&&fSel.length>=2)return saveFMulti();
   const o={title:$('#ft').value.trim(),author:$('#fa').value.trim(),publisher:$('#fp').value.trim(),pages:+$('#fpg').value||0,date:$('#fd').value,rating:$('#fr').value,category:$('#fc').value,series:$('#fs').value.trim(),level:$('#fl').value.trim(),owned:$('#fo').checked,memo:$('#fm').value.trim(),lang:fLang,cover:fCover,isbn:$('#bf').dataset.isbn};
   if(!o.title||!o.date)return;
+  if(fMode==='series'){/* 시리즈 통째로: 권수만큼 다 읽은 책으로 셈, 쪽수는 모두 합친 쪽 */
+    const v=Math.floor(+$('#fvol').value||0);if(!(v>=1)){toast('읽은 권수를 넣어 주세요.');$('#fvol').focus();return}
+    if(!o.pages){toast('모두 합친 쪽수를 넣어 주세요.');$('#fpg').focus();return}
+    Object.assign(o,{vol:v,series:o.title,times:fTimes>0?fTimes:1,pf:'',pt:'',rp:''});
+    if(!editing)setPickDay(o.date);
+    if(editing)Object.assign(editing,o,{mt:Date.now()});else S.records.push({id:uid(),child:S.child,ts:Date.now(),...o});
+    await save();$('#dlg').close();toast(editing?'고쳤어요.':`기록했어요. ${o.title} 시리즈 ${num(v)}권 · ${num(o.pages)}쪽`);render();return}
+  if(editing&&+editing.vol)editing.vol='';/* 시리즈 기록을 한 권 기록으로 바꿈 */
   let pf=$('#fpf').value.trim(),pt=$('#fpt').value.trim();
   if(pt&&!pf)pf=$('#fpf').placeholder&&/^\d+$/.test($('#fpf').placeholder)?$('#fpf').placeholder:'1';
   if(pf&&!pt&&o.pages)pt=String(o.pages);/* 끝 쪽을 비우면 책 끝까지 */
@@ -1420,6 +1446,7 @@ $('#statseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;statKi
 $('#dimgbtn').onclick=saveDayImage;
 $('#isbnform').onsubmit=e=>{e.preventDefault();const v=$('#isbn').value;if(v.trim()){onIsbn(v);$('#isbn').value=''}};
 document.addEventListener('click',e=>{const b=e.target.closest('.book');if(b){const r=S.records.find(x=>x.id===b.dataset.id);if(r)openForm(r)}});
+$('#fmodeseg').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v===fMode)return;if(b.dataset.v==='series'&&fSel.length){if(fSel.length>=2)fillKnown({});fSel=[];fMulti()}setFMode(b.dataset.v);if(fMode==='series')$('#ft').focus()};
 $('#flangseg').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v===fLang)return;setLang(b.dataset.v);try{localStorage.setItem('fLangLast',fLang)}catch(x){}if(!editing&&fShowRec){if(fSel.length)fillKnown({});fSel=[];renderFRecent()}};
 $('#ft').addEventListener('input',fSuggest);
 $('#fsug').onclick=e=>{const b=e.target.closest('[data-sg]');if(b)fillKnown(fSug[+b.dataset.sg])};
