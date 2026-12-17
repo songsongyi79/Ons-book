@@ -97,6 +97,11 @@ dialog form{padding:20px}
 .seg2 button{flex:1;border:0;background:none;font:500 16px "Noto Sans KR",sans-serif;color:var(--ink);min-height:44px;cursor:pointer}
 .seg2 button.on{background:var(--ko);color:#fff}
 /* 목록 5칸: 폰에서도 한 줄로 */
+.rates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:4px}
+.rates button{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0;min-height:58px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font:500 12px "Noto Sans KR",sans-serif;color:var(--mute);line-height:1.2;white-space:nowrap}
+.rates button b{font-size:26px;font-weight:400;line-height:1.15;filter:grayscale(1);opacity:.5}
+.rates button.on{border-color:var(--kid,var(--ko));background:#fff4e0;color:var(--ink)}
+.rates button.on b{filter:none;opacity:1}
 #listseg button{white-space:nowrap;padding:0 2px;font-size:15px;letter-spacing:-.3px}
 @media (max-width:420px){#listseg button{font-size:14px}}
 .seg2 button.on[data-v=en]{background:var(--en);color:#1f2430}
@@ -1240,6 +1245,15 @@ async function onIsbnListen(isbn){
 
 /* ---------- 하루 기록 (블로그용) ---------- */
 const SCORE={'아주 재미있다.':5,'재미있다.':4,'보통이다.':3,'재미없다.':2,'아주 재미없다.':1};
+/* 평가: 목록 창 대신 이모티콘을 바로 누름 (값은 그대로 숨은 select에 들어가서 저장 방식은 같음) */
+const RATES=[['아주 재미있다.','🤩','최고예요'],['재미있다.','😊','재미있어'],['보통이다.','😐','보통'],['재미없다.','🙁','별로'],['아주 재미없다.','😫','아주 별로']];
+for(const id of ['fr','lr']){const sel=$('#'+id);if(!sel)continue;sel.style.display='none';
+  const box=document.createElement('div');box.className='rates';box.setAttribute('role','group');box.setAttribute('aria-label','평가');
+  box.innerHTML=RATES.map(([v,e,t])=>`<button type="button" data-rv="${v}" aria-label="${t}"><b>${e}</b>${t}</button>`).join('');sel.after(box);
+  const paint=()=>box.querySelectorAll('button').forEach(b=>{const on=b.dataset.rv===sel.value;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  const d=Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value');/* 코드에서 값을 바꿔도 이모티콘 표시가 따라가게 */
+  Object.defineProperty(sel,'value',{configurable:true,get(){return d.get.call(this)},set(v){d.set.call(this,v);paint()}});
+  box.onclick=e=>{const b=e.target.closest('[data-rv]');if(b){sel.value=b.dataset.rv;sel.dispatchEvent(new Event('change'))}};paint()}
 const dayList=day=>mine().filter(r=>r.date===day).sort((a,b)=>(a.ts||0)-(b.ts||0));
 const COL={ko:'#1d6f73',en:'#b97a12',listen:'#7a5cc4'};
 const NCOLS=['#e0457b','#2f6fd0','#e0641e','#2e8b57'];
