@@ -97,6 +97,14 @@ dialog form{padding:20px}
 .seg2 button{flex:1;border:0;background:none;font:500 16px "Noto Sans KR",sans-serif;color:var(--ink);min-height:44px;cursor:pointer}
 .seg2 button.on{background:var(--ko);color:#fff}
 /* 목록 5칸: 폰에서도 한 줄로 */
+/* 주간 하루 평균 */
+.wk{border-top:1px solid var(--line);padding:10px 0}
+.wkh{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.wkh .btn{min-height:34px;padding:2px 12px;font-size:14px;flex:none}
+.wkv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}
+.wkv div{border-radius:10px;padding:6px 8px;background:#f7f3ea;text-align:center}
+.wkv small{display:block;font-size:12px;color:var(--mute)}.wkv b{font-size:17px;font-weight:700;white-space:nowrap}
+.wkv .ko b{color:var(--ko)}.wkv .en b{color:#b97a12}.wkv .listen b{color:#7a5cc4}.wkv .watch b{color:#a0522d}
 .rates{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:4px}
 .rates button{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 0;min-height:58px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;font:500 12px "Noto Sans KR",sans-serif;color:var(--mute);line-height:1.2;white-space:nowrap}
 .rates button b{font-size:26px;font-weight:400;line-height:1.15;filter:grayscale(1);opacity:.5}
@@ -209,6 +217,14 @@ dialog form{padding:20px}
   </section>
 
   <section id="v-stats" hidden>
+    <div class="card" id="wkcard" style="margin-top:0">
+      <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+        <h3 style="font-size:20px">주간 하루 평균 시간</h3>
+        <div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap"><button type="button" class="btn ghost" id="wkprev" style="min-height:40px;padding:4px 12px" aria-label="이전 달">◀</button><b id="wkm" style="white-space:nowrap"></b><button type="button" class="btn ghost" id="wknext" style="min-height:40px;padding:4px 12px" aria-label="다음 달">▶</button></div>
+      </div>
+      <div id="wktable"></div>
+      <p class="note" id="wknote" style="margin:8px 0 0">월~일 한 주 동안의 시간을 7일로 나눈 값이에요(안 한 날 포함). 이번 주는 오늘까지 지난 날수로 나눠요. "복사"를 누르면 블로그에 붙일 한 줄이 복사돼요.</p>
+    </div>
     <div class="seg2" id="statseg" style="margin-top:0;background:var(--card)"><button type="button" data-v="ko">한글책</button><button type="button" data-v="en">영어책</button><button type="button" data-v="listen">집중듣기</button><button type="button" data-v="watch">흘려듣기</button></div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
@@ -1449,7 +1465,27 @@ async function copyDay(){
 /* ---------- 통계 ---------- */
 function years(){const s=new Set([...mine(),...mineK('listen'),...mineK('watch')].map(r=>r.date.slice(0,4)));s.add(String(new Date().getFullYear()));return [...s].sort().reverse()}
 let statYear=String(new Date().getFullYear()),statKind='ko';try{statKind=localStorage.getItem('statKind')||'ko'}catch(e){}
+/* 주간 하루 평균: 그 달에 걸친 월~일 주마다 (한글책·영어책 읽은 시간, 집중듣기, 흘려듣기) ÷ 날수 */
+let wkMonth=today().slice(0,7),wkRows=[];
+function renderWeekly(){
+  const td=today(),[y,m]=wkMonth.split('-').map(Number),ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  $('#wkm').textContent=`${y}년 ${m}월`;$('#wknext').disabled=wkMonth>=td.slice(0,7);
+  const first=new Date(y,m-1,1),last=new Date(y,m,0),mon=new Date(y,m-1,1-((first.getDay()+6)%7));
+  const T=mineT(),srcs={ko:ofLang(T,'ko'),en:ofLang(T,'en'),listen:mineK('listen'),watch:mineK('watch')};
+  const md=s=>`${+s.slice(5,7)}/${+s.slice(8)}`;wkRows=[];
+  for(const d=new Date(mon);d<=last;d.setDate(d.getDate()+7)){
+    const s=ymd(d),e=new Date(d);e.setDate(e.getDate()+6);const es=ymd(e);if(s>td)break;
+    const end=es<td?es:td,days=Math.round((Date.parse(end)-Date.parse(s))/864e5)+1,v={};
+    for(const k in srcs)v[k]=srcs[k].filter(r=>r.date>=s&&r.date<=es).reduce((a,r)=>a+(+r.minutes||0),0)/days;
+    wkRows.push({n:wkRows.length+1,s,es,days,v,lab:`${md(s)}(월)~${md(es)}(일)`})}
+  const f=a=>a>0?fmtMin(Math.max(1,Math.round(a))):'-',K=[['ko','한글책'],['en','영어책'],['listen','집중듣기'],['watch','흘려듣기']];
+  $('#wktable').innerHTML=wkRows.length?wkRows.map((w,i)=>`<div class="wk"><div class="wkh"><span><b>${w.n}주</b> <span class="mute">${w.lab}${w.days<7?` · ${w.days}일째`:''}</span></span><button type="button" class="btn ghost" data-wk="${i}">복사</button></div><div class="wkv">${K.map(([k,n])=>`<div class="${k}"><small>${n}</small><b>${f(w.v[k])}</b></div>`).join('')}</div></div>`).join(''):'<p class="mute">아직 기록이 없어요.</p>'}
+async function copyWeek(i){const w=wkRows[i];if(!w)return;const f=a=>a>0?fmtMin(Math.max(1,Math.round(a))):'-';
+  const t=`${w.lab} 하루 평균 · 한글책 ${f(w.v.ko)} · 영어책 ${f(w.v.en)} · 집중듣기 ${f(w.v.listen)} · 흘려듣기 ${f(w.v.watch)}`;
+  try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-9999px';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(x){}a.remove()}
+  toast('복사했어요: '+t)}
 function renderStats(){
+  renderWeekly();
   const ys=years();if(!ys.includes(statYear))statYear=ys[0];
   document.querySelectorAll('#statseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===statKind));
   $('#year').innerHTML=ys.map(y=>`<option${y===statYear?' selected':''}>${y}</option>`).join('');
@@ -2040,6 +2076,9 @@ function schedSync(){if(!S.gOn)return;clearTimeout(gTimer);if(!gValid()){renderG
 function renderGbar(){const b=$('#gbar');if(b)b.hidden=!(S.gOn&&!gValid())}
 
 /* ---------- 이벤트 ---------- */
+const wkShift=n=>{const[y,m]=wkMonth.split('-').map(Number),d=new Date(y,m-1+n,1);wkMonth=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;renderWeekly()};
+$('#wkprev').onclick=()=>wkShift(-1);$('#wknext').onclick=()=>wkShift(1);
+$('#wktable').onclick=e=>{const b=e.target.closest('[data-wk]');if(b)copyWeek(+b.dataset.wk)};
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)};
 $('#kids').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;S.child=b.dataset.k;await save();render()};
 $('#scan').onclick=()=>{$('#scan').after($('#scanbox'));startScan()};$('#scanstop').onclick=stopScan;$('#zoombtn').onclick=toggleZoom;
