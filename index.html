@@ -197,9 +197,9 @@ dialog form{padding:20px}
       <div class="row" style="gap:8px;margin:0 0 10px;align-items:center"><span class="mute" style="font-size:14px">코멘트 글자색</span><span class="swatches" id="ncol"></span></div>
       <div id="dprev" contenteditable="true" spellcheck="false"></div>
       <p class="mute" id="dstat" style="margin:6px 0 0"></p>
-      <div class="row" style="margin-top:10px"><button class="btn pri" id="dimgbtn" style="flex:1">이미지로 저장</button><button class="btn" id="dcopy" style="flex:1">글 복사</button></div>
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="dimgbtn" style="flex:1">이미지로 저장</button><button class="btn pri" id="dimgcopy" style="flex:1" hidden>이미지 복사</button><button class="btn" id="dcopy" style="flex:1">글 복사</button></div>
       <img id="dimg" alt="하루 기록 이미지" hidden>
-      <p class="mute" style="margin:8px 0 0">"이미지로 저장"은 표지와 글을 한 장의 그림으로 만들어요. 저장하거나 블로그 앱으로 바로 보낼 수 있고, 만들어진 그림을 길게 눌러 저장해도 돼요. 흰 상자 안의 글은 "글 복사" 전에 직접 고칠 수 있어요(이미지에는 반영되지 않아요).</p>
+      <p class="mute" style="margin:8px 0 0">"이미지로 저장"은 표지와 글을 한 장의 그림으로 만들어요. 저장하거나 블로그 앱으로 바로 보낼 수 있고, 만들어진 그림을 길게 눌러 저장해도 돼요. PC에서는 "이미지 복사"를 누른 뒤 블로그 글쓰기에서 Ctrl+V로 바로 붙일 수 있어요. 흰 상자 안의 글은 "글 복사" 전에 직접 고칠 수 있어요(이미지에는 반영되지 않아요).</p>
     </div>
     <div class="card" id="rcard">
       <h2 style="font-size:20px;margin-bottom:6px">최근 기록</h2>
@@ -1363,6 +1363,18 @@ async function saveDayImage(){
   }catch(e){toast('이미지를 만들지 못했어요: '+e.message)}
   finally{imgBusy=false;btn.textContent='이미지로 저장'}
 }
+/* PC: 이미지를 파일로 받지 않고 클립보드에 복사 → 블로그 글쓰기에서 Ctrl+V */
+const isMobile=()=>(navigator.userAgentData&&navigator.userAgentData.mobile)||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const canCopyImg=()=>!isMobile()&&!!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write);
+async function copyDayImage(){
+  const day=$('#dday').value;if(!day||imgBusy)return;imgBusy=true;const btn=$('#dimgcopy');btn.textContent='만드는 중…';
+  const p=dayImage(dayModel(day));/* 그림이 다 만들어지기 전에 복사를 시작해야 브라우저가 막지 않음 */
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':p})]);
+    const blob=await p,img=$('#dimg');if(img.src)URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(blob);img.hidden=false;
+    toast('이미지를 복사했어요. 블로그 글쓰기 화면에서 Ctrl+V로 붙여 넣으세요.')}
+  catch(e){toast('이 브라우저에서는 이미지 복사가 안 돼요. "이미지로 저장"을 써 주세요.')}
+  finally{imgBusy=false;btn.textContent='이미지 복사'}
+}
 let coverBusy=false;
 async function findCovers(list){
   const need=list.filter(r=>!r.cover&&(!r.coverTried||(hasKey()&&r.coverTried!==keySig())));if(!need.length||coverBusy)return;
@@ -2098,7 +2110,7 @@ let lqt;$('#lq').oninput=()=>{clearTimeout(lqt);lqt=setTimeout(()=>{lN=30;render
 $('#lmore').onclick=()=>{lN+=30;renderListen()};
 $('#wfill').onclick=fillVideoCovers;
 $('#statseg').onclick=e=>{const b=e.target.closest('button');if(!b)return;statKind=b.dataset.v;try{localStorage.setItem('statKind',statKind)}catch(x){}renderStats()};
-$('#dimgbtn').onclick=saveDayImage;
+$('#dimgbtn').onclick=saveDayImage;$('#dimgcopy').onclick=copyDayImage;$('#dimgcopy').hidden=!canCopyImg();
 $('#isbnform').onsubmit=e=>{e.preventDefault();const v=$('#isbn').value;if(v.trim()){onIsbn(v);$('#isbn').value=''}};
 document.addEventListener('click',e=>{const b=e.target.closest('.book');if(b){const r=S.records.find(x=>x.id===b.dataset.id);if(r)openForm(r)}});
 $('#fmodeseg').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v===fMode)return;if(b.dataset.v==='series'&&fSel.length){if(fSel.length>=2)fillKnown({});fSel=[];fMulti()}setFMode(b.dataset.v);if(fMode==='series')$('#ft').focus()};
