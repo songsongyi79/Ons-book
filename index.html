@@ -368,6 +368,16 @@ button[disabled]{opacity:.45;cursor:not-allowed}
 .wd{text-align:center;font-size:13px;color:var(--mute)}
 .cell{position:relative;min-height:60px;border:1px solid var(--line);border-radius:8px;background:var(--paper);overflow:hidden;padding:0;text-align:start}
 .cell .f{position:absolute;left:0;right:0;bottom:0;background:var(--fill);transition:height .5s ease}
+/* 연산 = 주황, 교과 = 아이 색 */
+:root{--calc:light-dark(#d9660f,#ffa95c);--calcf:light-dark(#fbd6b3,#5c3816);--calcs:light-dark(#fff3e8,#2b1f14)}
+.cell .f.c{background:var(--calcf)}
+.ent{border-left:5px solid var(--blue);padding-left:8px!important;border-radius:4px}
+.ent.calc{border-left-color:var(--calc);background:var(--calcs)}
+.ent .tg{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:0 8px;margin-right:6px;color:#fff;background:var(--blue);vertical-align:2px}
+.ent.calc .tg{background:var(--calc)}.ent.calc .t{color:var(--calc)}
+.day h3 .sp{font-family:"Noto Sans KR";font-size:13px;color:var(--mute);margin-left:6px;font-weight:400}
+.day h3 .sp b{font-weight:700}.day h3 .sp .g{color:var(--blue)}.day h3 .sp .c{color:var(--calc)}
+.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 6px}
 .cell::after{content:"";position:absolute;left:0;right:0;top:33.3%;border-top:1px dashed var(--blue);opacity:.35}
 .cell span{position:relative;z-index:1;display:block;padding:3px 6px;font-size:13px;line-height:1.2}
 .cell .n{color:var(--mute)}.cell .m{font-family:Jua;font-size:17px;color:var(--ink)}
@@ -500,7 +510,7 @@ body[data-sec=gyo] [data-sec]:not([data-sec=gyo]),body[data-sec=calc] [data-sec]
       </div>
       <div class="stats" id="stats"></div>
       <div class="cal" id="cal"></div>
-      <p class="legend">칸이 점선까지 차면 <span id="dgoal2">1시간</span> · 숫자는 그날 공부한 분 · 칸을 누르면 그 날짜로 기록해요 · 일요일은 쉬는 날</p>
+      <p class="legend">칸이 점선까지 차면 <span id="dgoal2">1시간</span> · 숫자는 그날 공부한 분 · 칸을 누르면 그 날짜로 기록해요 · 일요일은 쉬는 날<br><span class="lg"><i style="background:var(--fill)"></i>교과<i style="background:var(--calcf)"></i>연산</span></p>
     </section>
 </div>
 <div class="band" data-sec="gyo">
@@ -566,7 +576,7 @@ body[data-sec=gyo] [data-sec]:not([data-sec=gyo]),body[data-sec=calc] [data-sec]
             <div><label for="ts">초</label><input type="number" id="ts" min="0" max="59" inputmode="numeric"></div>
           </div>
           <label for="twrong">틀린 개수 (100문제 중)</label><input type="number" id="twrong" min="0" max="100" inputmode="numeric" placeholder="0">
-          <label class="chk"><input type="checkbox" id="tlog" checked> 위 공부 기록에도 추가 (시간·정답률)</label>
+          <label class="chk"><input type="checkbox" id="tlog" checked> 위 공부 기록에도 추가 (시간)</label>
           <div class="acts"><button class="pri" type="submit" id="tsave" disabled>기록 저장</button></div>
         </form>
       </div>
@@ -595,8 +605,8 @@ body[data-sec=gyo] [data-sec]:not([data-sec=gyo]),body[data-sec=calc] [data-sec]
     </form>
   </section>
 </div>
-<div class="band" data-sec="view"><section class="card"><h2>월별 평균</h2><div class="scroll"><table><thead><tr><th>월</th><th>공부한 날</th><th>총 시간</th><th>하루 평균</th><th>정답률</th><th>목표 달성</th></tr></thead><tbody id="mtable"></tbody></table></div>
-<p class="note">하루 평균 = 그달 총 공부 시간 ÷ 공부한 날 수. 목표 달성 = 총 시간 ÷ (그달 월–토 날짜 수 × 하루 목표: 첫째 60분, 둘째 30분), 이번 달은 오늘까지만 셉니다. 정답률 = 그달 맞은 문제 ÷ 푼 문제 (문제 수를 적은 기록만, 잠산 포함).</p></section></div>
+<div class="band" data-sec="view"><section class="card"><h2>월별 평균</h2><div class="scroll"><table><thead><tr><th>월</th><th>공부한 날</th><th>총 시간</th><th>하루 평균</th><th>교과 정답률</th><th>목표 달성</th></tr></thead><tbody id="mtable"></tbody></table></div>
+<p class="note">하루 평균 = 그달 총 공부 시간 ÷ 공부한 날 수. 목표 달성 = 총 시간 ÷ (그달 월–토 날짜 수 × 하루 목표: 첫째 60분, 둘째 30분), 이번 달은 오늘까지만 셉니다. 정답률 = 그달 맞은 문제 ÷ 푼 문제 (교과 기록 중 문제 수를 적은 것만, 연산은 빼고).</p></section></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -623,12 +633,14 @@ const phases=b=>(b.stage==='교과서·익힘책'||b.stage==='연산')?TX:WB;
 const setStatus=t=>{$('#status').textContent=t};
 const dow=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).getDay()};
 function planDays(ym){const[y,m]=ym.split('-').map(Number),last=new Date(y,m,0).getDate();let n=0;for(let d=1;d<=last;d++){const s=ym+'-'+pad(d);if(s>today)break;if(dow(s)!==0)n++}return n}
-function mstat(ym){const L=logs.filter(l=>l.date.startsWith(ym)),by={};L.forEach(l=>by[l.date]=(by[l.date]||0)+l.min);const days=Object.keys(by).length,total=L.reduce((a,l)=>a+l.min,0),plan=planDays(ym);
-  const Q=L.filter(l=>l.solved>0),sv=Q.reduce((a,l)=>a+l.solved,0),wr=Q.reduce((a,l)=>a+Math.min(l.wrong||0,l.solved),0);
-  return{L,by,days,total,avg:days?total/days:0,plan,rate:plan?total/(plan*KID().day):0,sv,wr,acc:sv?(sv-wr)/sv:null}}
+/* 연산 기록: 한 일에 "연산"이 있거나 잠산·10×10에서 넘어온 기록 → 정답률 안 보임, 주황색 */
+const isCalc=l=>(Array.isArray(l.kinds)?l.kinds:String(l.kind||'').split(' · ')).includes('연산')||/^(잠산|10×10)/.test(l.mat||'');
+function mstat(ym){const L=logs.filter(l=>l.date.startsWith(ym)),by={},byC={};L.forEach(l=>{by[l.date]=(by[l.date]||0)+l.min;if(isCalc(l))byC[l.date]=(byC[l.date]||0)+l.min});const days=Object.keys(by).length,total=L.reduce((a,l)=>a+l.min,0),plan=planDays(ym);
+  const Q=L.filter(l=>l.solved>0&&!isCalc(l)),sv=Q.reduce((a,l)=>a+l.solved,0),wr=Q.reduce((a,l)=>a+Math.min(l.wrong||0,l.solved),0);
+  return{L,by,byC,days,total,avg:days?total/days:0,plan,rate:plan?total/(plan*KID().day):0,sv,wr,acc:sv?(sv-wr)/sv:null}}
 const accCls=a=>a>=.9?'hi':a<.7?'lo':'';
 const accPct=a=>Math.round(a*100)+'%';
-function accTag(l){if(!(l.solved>0))return'';const w=Math.min(l.wrong||0,l.solved),a=(l.solved-w)/l.solved;return `<span class="acc ${accCls(a)}">정답률 ${accPct(a)} (${l.solved-w}/${l.solved})</span>`}
+function accTag(l){if(!(l.solved>0)||isCalc(l))return'';const w=Math.min(l.wrong||0,l.solved),a=(l.solved-w)/l.solved;return `<span class="acc ${accCls(a)}">정답률 ${accPct(a)} (${l.solved-w}/${l.solved})</span>`}
 function liveAcc(){const s=Number($('#fsolved').value),w=Number($('#fwrong').value)||0,el=$('#facc');
   if(!(s>0)){el.textContent='푼 문제와 틀린 문제를 적으면 정답률이 계산돼요.';return}
   if(w>s){el.innerHTML='<span class="lo">틀린 문제가 푼 문제보다 많아요.</span>';return}
@@ -647,18 +659,18 @@ function renderTop(){
   const[y,m]=cur.split('-').map(Number),last=new Date(y,m,0).getDate(),off=(new Date(y,m-1,1).getDay()+6)%7;
   let h=WD.map(w=>`<div class="wd">${w}</div>`).join('')+'<div class="cell blank"></div>'.repeat(off);
   for(let d=1;d<=last;d++){const ds=cur+'-'+pad(d),mn=s.by[ds]||0,sun=dow(ds)===0;
-    h+=`<button class="cell${sun?' sun':''}${ds===today?' today':''}${ds===sel?' sel':''}" data-d="${ds}" aria-label="${m}월 ${d}일 ${mn?fmt(mn):'기록 없음'}"><i class="f" style="height:${Math.min(mn/(KID().day*1.5),1)*100}%"></i><span class="n">${d}</span><span class="m">${mn||''}</span></button>`}
+    h+=`<button class="cell${sun?' sun':''}${ds===today?' today':''}${ds===sel?' sel':''}" data-d="${ds}" aria-label="${m}월 ${d}일 ${mn?fmt(mn):'기록 없음'}"><i class="f" style="height:${Math.min(mn/(KID().day*1.5),1)*100}%"></i>${s.byC[ds]?`<i class="f c" style="height:${Math.min(s.byC[ds]/(KID().day*1.5),1)*100}%"></i>`:''}<span class="n">${d}</span><span class="m">${mn||''}</span></button>`}
   $('#cal').innerHTML=h;
 }
 function matOpts(){const keep=$('#fmat').value||lsGet('mat-'+kid)||(kid==='k1'?lsGet('mat'):null);const act=books.filter(b=>b.phase<phases(b).length-1||b.name===keep);
   const names=[...new Set([...act.map(b=>b.name),'기타'])];if(keep&&!names.includes(keep))names.unshift(keep);
   $('#fmat').innerHTML=names.map(n=>`<option${n===keep?' selected':''}>${esc(n)}</option>`).join('')}
 function renderList(){
-  const s=mstat(cur);$('#ltitle').innerHTML=esc(mlabel(cur))+' 공부 내용'+(s.acc!==null?` <span class="acc ${accCls(s.acc)}" style="font-family:'Noto Sans KR';font-size:15px;vertical-align:middle">이달 정답률 ${accPct(s.acc)}</span>`:'');
+  const s=mstat(cur);$('#ltitle').innerHTML=esc(mlabel(cur))+' 공부 내용'+(s.acc!==null?` <span class="acc ${accCls(s.acc)}" style="font-family:'Noto Sans KR';font-size:15px;vertical-align:middle">이달 교과 정답률 ${accPct(s.acc)}</span>`:'');
   const dates=Object.keys(s.by).sort().reverse();
   if(!dates.length){$('#list').innerHTML='<p class="empty">아직 이달 기록이 없어요. 위에서 오늘 공부를 적어 주세요.</p>';return}
   $('#list').innerHTML=dates.map(d=>{const[,mm,dd]=d.split('-');const es=s.L.filter(l=>l.date===d).sort((a,b)=>(a.t||0)-(b.t||0));
-    return `<div class="day"><h3>${Number(mm)}월 ${Number(dd)}일 (${WD[(dow(d)+6)%7]})<span>${fmt(s.by[d])}</span></h3>${es.map(l=>`<div class="ent"><div class="t">${fmt(l.min)}</div><div><span class="w">${esc(l.mat)}</span><span class="k">${esc(l.kind)}</span>${accTag(l)}${l.memo?`<p>${esc(l.memo)}</p>`:''}</div><div class="b"><button data-e="${esc(l.id)}">수정</button><button class="${armed===l.id?'dang':''}" data-x="${esc(l.id)}">${armed===l.id?'정말 삭제':'삭제'}</button></div></div>`).join('')}</div>`}).join('');
+    return `<div class="day"><h3>${Number(mm)}월 ${Number(dd)}일 (${WD[(dow(d)+6)%7]})${(()=>{const c=s.byC[d]||0,g=s.by[d]-c;return c&&g?`<small class="sp"><b class="g">교과 ${fmt(g)}</b> · <b class="c">연산 ${fmt(c)}</b></small>`:''})()}<span>${fmt(s.by[d])}</span></h3>${es.map(l=>`<div class="ent${isCalc(l)?' calc':''}"><div class="t">${fmt(l.min)}</div><div><span class="tg">${isCalc(l)?'연산':'교과'}</span><span class="w">${esc(l.mat)}</span>${l.kind&&l.kind!=='연산'?`<span class="k">${esc(l.kind)}</span>`:''}${accTag(l)}${l.memo?`<p>${esc(l.memo)}</p>`:''}</div><div class="b"><button data-e="${esc(l.id)}">수정</button><button class="${armed===l.id?'dang':''}" data-x="${esc(l.id)}">${armed===l.id?'정말 삭제':'삭제'}</button></div></div>`).join('')}</div>`}).join('');
 }
 function renderBooks(){
   const reach=new Set();books.forEach(b=>{if(b.phase>0)reach.add(b.stage)});
